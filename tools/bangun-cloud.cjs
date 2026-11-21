@@ -1362,6 +1362,50 @@ skrip = skrip.replace(
 );
 catat.push('peringatan tag Transfer di layar Catat');
 
+/* Saldo di formulir dibaca dari Dashboard server, bukan dihitung dari jurnal yang belum disimpan. */
+const saldoFormLama = `    Object.keys(per).map(function (f) {
+      return '<div class="tl-r sub"><span>' + esc(f) + '</span><b class="mono">' + (per[f] >= 0 ? '+' : '') + rp2(per[f]) + '</b></div>';
+    }).join('');`;
+const saldoFormBaru = `    Object.keys(per).map(function (f) {
+      var data = saldoForm.data && saldoForm.data.filter(function (x) { return x.nama === f; })[0];
+      var saldo = data && data.saldo !== null && data.saldo !== undefined && Number.isFinite(Number(data.saldo))
+        ? rp2(Number(data.saldo)) : (saldoForm.status === 'memuat' || saldoForm.status === 'menunggu' ? t('Memuat saldo…') : t('Saldo tidak tersedia'));
+      return '<div class="tl-r sub"><span>' + esc(f) + '</span><b class="mono">' + (per[f] >= 0 ? '+' : '') + rp2(per[f]) + '</b></div>' +
+        '<div class="tl-r sub"><span>' + t('Saldo tersimpan') + '</span><b class="mono">' + saldo + '</b></div>';
+    }).join('');`;
+if (!skrip.includes(saldoFormLama)) throw new Error('Ringkasan fund tidak ditemukan');
+skrip = skrip.replace(saldoFormLama, saldoFormBaru);
+const awalFormLama = `  /* nilai option = nama LENGKAP (dipakai saat menyimpan), tulisan = singkatan 3 huruf */`;
+const awalFormBaru = `  if (saldoForm.form !== formTes || saldoForm.bulan !== bln.kunci)
+    saldoForm = { status: 'memuat', data: null, form: formTes, bulan: bln.kunci };
+  /* nilai option = nama LENGKAP (dipakai saat menyimpan), tulisan = singkatan 3 huruf */`;
+if (!skrip.includes(awalFormLama)) throw new Error('Awal formulir tidak ditemukan');
+skrip = skrip.replace(awalFormLama, awalFormBaru);
+skrip = skrip.replace('  hitungRingTes();\n  if (formTes.baris.some(barisReimburse)',
+  '  hitungRingTes();\n  muatSaldoForm(bln.kunci);\n  if (formTes.baris.some(barisReimburse)');
+const blokSaldoForm = `
+var saldoForm = { status: 'memuat', data: null };
+Object.assign(KAMUS, {
+  'Saldo tersimpan': 'Saved balance',
+  'Memuat saldo…': 'Loading balance…',
+  'Saldo tidak tersedia': 'Balance unavailable'
+});
+function muatSaldoForm(bulan) {
+  if (saldoForm.status !== 'memuat') return;
+  var permintaan = saldoForm;
+  permintaan.status = 'menunggu';
+  panggilServer('dashboard', { bulan: [bulan] }).then(function (r) {
+    var data = r.data && r.data.filter(function (b) { return b.kunci === bulan; })[0];
+    permintaan.data = data && Array.isArray(data.fund) ? data.fund : null;
+    permintaan.status = permintaan.data ? 'siap' : 'gagal';
+  }).catch(function () { permintaan.status = 'gagal'; }).then(function () {
+    if (saldoForm === permintaan && layar === 'input' && formTes) hitungRingTes();
+  });
+}
+`;
+skrip = skrip.replace('</script>', blokSaldoForm + '\n</script>');
+catat.push('saldo tersimpan per fund di formulir');
+
 /* 2b3. pita peringatan "bulan ini belum dibuka" di paling atas Dashboard.
    Tanpa ini Bapak baru sadar tidak bisa mencatat setelah mencoba. */
 skrip = skrip.replace(

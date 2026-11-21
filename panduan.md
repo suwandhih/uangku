@@ -69,6 +69,8 @@ Transaksi  →  tekan tombol ＋ (kanan atas)  →  isi  →  Simpan
 
 > 💡 **Satu tindakan boleh berisi beberapa baris.** Contoh: transfer Superbank → SeaBank
 > = 2 baris (Superbank keluar, SeaBank masuk). Tekan **"＋ Tambah baris jurnal"**.
+>
+> Di **Ringkasan**, setiap fund yang dipilih menampilkan **Saldo tersimpan** sebelum transaksi baru disimpan. Saldo diambil saat formulir dibuka; jika tidak bisa diambil, tertulis **Saldo tidak tersedia**.
 
 ### 🧾 Satu baris saja — hemat ruang
 

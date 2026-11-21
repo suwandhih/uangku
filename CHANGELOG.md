@@ -6,6 +6,15 @@
 
 ---
 
+## 21 November 2026 — 💰 SALDO SAAT MENCATAT (K45)
+
+- Di Ringkasan formulir transaksi, setiap fund terpilih menampilkan **Saldo tersimpan** sebelum transaksi baru disimpan. Angka perubahan jurnal tetap ditampilkan.
+- Saldo dimuat dari server saat formulir dibuka; jika gagal, muncul **Saldo tidak tersedia**, bukan angka perkiraan.
+- Uji menggunakan data contoh: 390 dan 960 piksel, pilihan fund, jumlah, tambah/hapus baris, bahasa dan kegagalan server; tidak ada luapan. Tidak ada transaksi yang dikirim ke server.
+- Halaman cloud disiapkan untuk GitHub Pages; penerbitannya perlu diperiksa setelah pengiriman.
+
+---
+
 ## 24 Oktober 2026 — 💵 RINCIAN SISA HUTANG (K44)
 
 > **Keputusan Bapak malam ini:** *"update dokumen selesai besok baru uji"* — dokumentasi selesai; **uji lanjutan ditunda sampai 25 Oktober 2026**.
