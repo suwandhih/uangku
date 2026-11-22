@@ -1,0 +1,4 @@
+{
+  "status": "pending",
+  "message": "The API is running, but its definition is not available. Ask the agent to enable the project's native OpenAPI exporter and restart Preview."
+}

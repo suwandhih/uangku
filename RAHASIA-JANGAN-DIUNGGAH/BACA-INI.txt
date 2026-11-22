@@ -1,0 +1,16 @@
+🔴 FOLDER INI BERISI RAHASIA — JANGAN DIUNGGAH KE GITHUB
+
+Isi:
+  .env            -> kunci Layerbase (LB_OWNER_URL, LB_API_KEY, LB_PIN)
+  PIN-UangKu.txt  -> PIN halaman UangKu
+
+Cara pakai di server:
+  1. Salin .env  -> <folder proyek>/.env      (chmod 600 .env)
+  2. Salin PIN   -> ke tempat aman Bapak (jangan di repo)
+  3. HAPUS folder RAHASIA-JANGAN-DIUNGGAH ini setelah selesai dipakai.
+
+.gitignore proyek SUDAH mengecualikan .env dan PIN-UangKu.txt,
+jadi aman ditaruh di folder proyek — tetapi tetap JANGAN di-commit.
+
+Kalau kunci ini bocor: buka Layerbase -> menu Rotate -> buat kunci baru,
+lalu  npx wrangler secret put LB_API_KEY -c cloudflare/wrangler.toml

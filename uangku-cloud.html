@@ -1,0 +1,2891 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="UangKu — catatan keuangan, versi HP">
+<title>UangKu</title>
+<style>
+/* ============================================================
+   UangKu — versi HP (Android / Chrome)
+   • Hitam-putih · warna HANYA untuk peringatan
+   • Tanpa server · tanpa internet · data tersimpan di berkas ini
+   • Tampilan mengikuti rancangan yang sudah disetujui (BEKU)
+   ============================================================ */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#ffffff; --text:#111111; --text2:#6b6b6b; --line:#e0e0e0;
+  --ink:#111111; --onink:#ffffff; --soft:#f6f6f6; --warn:#b8860b; --danger:#b00020;
+  --sp:12px; --rad:10px;
+}
+html.dark{
+  --bg:#0d0d0d; --text:#f5f5f5; --text2:#9a9a9a; --line:#2a2a2a;
+  --ink:#f5f5f5; --onink:#0d0d0d; --soft:#171717; --warn:#e0b64a; --danger:#ff6b7a;
+}
+html,body{margin:0;padding:0;height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:var(--bg); color:var(--text); font-size:14px; line-height:1.35;
+  display:flex;flex-direction:column;
+  height:100vh;          /* fallback — browser lama tidak kenal dvh */
+  height:100dvh;         /* Android Chrome 108+ : ikut tinggi nyata layar */
+  max-height:100dvh;
+  overflow:hidden;
+  padding-bottom:env(safe-area-inset-bottom);
+  -webkit-text-size-adjust:100%;
+}
+.mono{font-variant-numeric:tabular-nums}
+
+/* ---------------------- kepala ---------------------- */
+.head{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:calc(10px + env(safe-area-inset-top)) var(--sp) 10px;
+  border-bottom:1px solid var(--line);background:var(--bg);
+  position:relative;z-index:20;
+}
+.head .h1{font-size:15px;font-weight:700;margin:0;flex:1 1 auto;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head button{
+  flex:0 0 auto;border:1px solid var(--line);background:var(--bg);color:var(--text);
+  border-radius:8px;min-width:32px;height:32px;padding:0 8px;font-size:13px;
+  font-family:inherit;cursor:pointer;
+}
+.head button:active{background:var(--soft)}
+.head .plus{background:var(--ink);color:var(--onink);border-color:var(--ink);font-size:19px;font-weight:700}
+
+/* ---------------------- isi ---------------------- */
+.body{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  padding:var(--sp) var(--sp) 24px;overscroll-behavior:contain}
+.body[hidden]{display:none}
+
+.sec{font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.06em;
+  text-transform:uppercase;margin:16px 2px 7px}
+.sec:first-child{margin-top:2px}
+
+/* kotak saldo */
+.saldo{border:1px solid var(--line);border-radius:var(--rad);overflow:hidden;background:var(--bg)}
+.saldo .top{padding:12px;border-bottom:1px solid var(--line)}
+.saldo .top .k{font-size:11px;color:var(--text2)}
+.saldo .top .v{font-size:25px;font-weight:700;margin-top:2px;letter-spacing:-.5px}
+.saldo .top .v small{font-size:12px;font-weight:400;color:var(--text2);margin-left:3px}
+.saldo .grid{display:grid;grid-template-columns:repeat(3,1fr)}
+/* 4 kolom: Saldo awal · Masuk · Keluar · Saldo akhir
+   (permintaan Bapak 25 Sep 2026 — bagian atas dihapus, Saldo akhir dipindah ke bawah) */
+.saldo .grid.k4{grid-template-columns:repeat(4,1fr)}
+.saldo .grid.k4 .cell{padding:9px 7px}
+.saldo .grid.k4 .cell .v{font-size:11.5px;letter-spacing:-.3px}
+.saldo .cell{padding:9px 10px;border-right:1px solid var(--line)}
+.saldo .cell:last-child{border-right:0}
+/* label boleh TURUN 2 BARIS — lebih baik daripada terpotong "Saldo akh…" */
+.saldo .cell .k{font-size:10px;color:var(--text2);line-height:1.15;overflow-wrap:break-word}
+.saldo .cell .v{font-size:12px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.3px}
+.saldo .cell .v.neg{color:var(--danger)}
+
+/* kartu */
+.card{border:1px solid var(--line);border-radius:var(--rad);overflow:hidden;background:var(--bg);margin-bottom:8px}
+.chead{padding:10px 12px;font-size:12px;font-weight:700;display:flex;align-items:center;
+  gap:8px;cursor:pointer;background:var(--soft);border-bottom:1px solid var(--line)}
+.chead .ctog{margin-left:auto;font-weight:400;color:var(--text2);font-size:11px}
+.cbody{padding:4px 12px}
+.card.fold .cbody{display:none}
+.card.fold.open .cbody{display:block}
+.crow{display:flex;align-items:baseline;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);
+  font-size:13px}
+.crow:last-child{border-bottom:0}
+.crow .cl{color:var(--text2);flex:0 0 auto}
+.crow b{margin-left:auto;white-space:nowrap}
+.crow .mini{font-size:11px;color:var(--text2);flex:0 0 auto}
+
+/* peringatan — satu-satunya tempat warna */
+.alert{border:1px solid var(--warn);color:var(--warn);border-radius:var(--rad);
+  padding:9px 12px;font-size:12.5px;font-weight:600;margin:10px 0;display:flex;
+  align-items:center;gap:8px}
+.alert .go{margin-left:auto;font-weight:700}
+.hint{border:1px solid var(--line);border-radius:var(--rad);padding:9px 12px;font-size:11.5px;
+  color:var(--text2);margin:10px 0;line-height:1.5}
+
+/* tombol pintu */
+.goto{display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+  border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:var(--rad);
+  padding:12px;font-family:inherit;font-size:14px;cursor:pointer;margin:8px 0}
+.goto:active{background:var(--soft)}
+.goto .gi{font-size:21px;flex:0 0 auto}
+.goto .gt{font-weight:700;display:block;font-size:14px}
+.goto .gs{color:var(--text2);font-size:11.5px;display:block}
+.goto .garrow{margin-left:auto;color:var(--text2);font-size:19px}
+.goto.accent{background:var(--ink);color:var(--onink);border-color:var(--ink)}
+.goto.accent .gs{color:var(--onink);opacity:.72}
+
+/* DAFTAR TRANSAKSI — TABEL HP (meniru Transaksi di keuangan:
+   Tanggal · Keterangan · Fund · Tag · Tipe · Jumlah).
+   Tabel hanya boleh digeser ke samping DI DALAM kotaknya. */
+.txw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--rad);margin-bottom:8px}
+.txt{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}
+.txt th{font-size:10px;font-weight:700;color:var(--text2);text-align:left;padding:6px 4px;
+  border-bottom:1px solid var(--line);background:var(--soft);white-space:nowrap;overflow:hidden}
+.txt td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top;overflow:hidden}
+.txt tr:last-child td{border-bottom:0}
+.txt .c-tgl{width:40px;white-space:nowrap;color:var(--text2)}
+.txt .c-dk{width:30px;text-align:center}
+.txt .c-jml{width:92px;text-align:right;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.txt .sub{font-size:10px;color:var(--text2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txt .ket{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  overflow-wrap:anywhere;font-size:11.5px;line-height:1.3}
+.txt .bd{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 3px;
+  font-size:9.5px;font-weight:400;color:var(--text2);margin-left:2px;white-space:nowrap}
+.txt .bd.pajak{border-color:var(--warn);color:var(--warn)}
+.txt tr.pr td:first-child{box-shadow:inset 3px 0 0 var(--ink)}
+.txt tr.grp td{background:var(--soft);font-size:10.5px;color:var(--text2);padding:5px 6px;white-space:normal}
+.txt tr.grp b{color:var(--text)}
+
+.daylabel{font-size:11px;font-weight:700;color:var(--text2);margin:14px 2px 6px;
+  display:flex;align-items:center;gap:8px}
+.daylabel::after{content:"";flex:1 1 auto;height:1px;background:var(--line)}
+
+/* PEMILIH TAG — muncul hanya saat urutan = Tag (hemat ruang, aturan C10).
+   Satu baris tertutup; klik → grid tag terbuka; pilih tag → menutup lagi. */
+.tagsum{display:flex;align-items:center;gap:6px;width:100%;
+  border:1px solid var(--line);background:var(--bg);color:var(--text);
+  border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;
+  font-family:inherit;cursor:pointer;min-width:0;margin-bottom:6px}
+.tagsum .nm{flex:1 1 auto;min-width:0;text-align:left;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tagsum .ar{flex:0 0 auto;font-size:10px;color:var(--text2)}
+/* grid tag di layar Transaksi — di luar .chips, jadi kolom & jarak ditulis di sini */
+.chipgrid.buka{display:grid;gap:6px;margin-bottom:8px;
+  grid-template-columns:repeat(var(--kolom,3),minmax(0,1fr))}
+
+/* filter — SOURCE FUND, hemat ruang (revisi Bapak 25 Sep 2026)
+   Ruang kerja harus seefektif mungkin. Yang tampak HANYA SATU baris:
+   nama fund yang sedang dipilih (atau "Semua Fund").
+   • Klik baris itu  → grid fund TERBUKA
+   • Pilih satu fund → grid MENUTUP lagi, barisnya berganti nama fund itu
+   Jumlah kolom grid ikut pengaturan "Daftar Fund" (kolomFund). */
+.chips{display:block;margin-bottom:8px}
+.chips .kepala{display:flex;align-items:center;gap:6px;width:100%;
+  border:1px solid var(--line);background:var(--bg);color:var(--text);
+  border-radius:14px;padding:7px 10px;font-size:12px;font-weight:600;
+  font-family:inherit;cursor:pointer;min-width:0}
+.chips.ada .kepala{background:var(--ink);color:var(--onink);border-color:var(--ink)}
+.chips .kepala .nm{flex:1 1 auto;min-width:0;text-align:left;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chips .kepala .pn{flex:0 0 auto;font-size:10px;opacity:.75;margin-left:6px;letter-spacing:-.2px}
+.chips .kepala .ar{flex:0 0 auto;font-size:10px;opacity:.8;margin-left:6px}
+.chips .chipgrid{display:none;gap:6px;margin-top:6px;
+  grid-template-columns:repeat(var(--kolom,3),minmax(0,1fr))}
+.chips.terbuka .chipgrid{display:grid}
+/* Chip: nama DIPOTONG dengan `…` (1 baris) — keputusan Bapak:
+   *"masih kebaca.. ok"* → pemotongan masih bisa dikenali, dan bentuknya
+   rapi & seragam (tinggi sama). Nama lengkap ada di tooltip.
+   ⚠️ `-webkit-line-clamp` TIDAK bekerja di <button> — jangan dipakai. */
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--text);
+  border-radius:14px;padding:7px 6px;font-size:11px;font-family:inherit;cursor:pointer;
+  min-width:0;text-align:center;line-height:1.25;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chip.on{background:var(--ink);color:var(--onink);border-color:var(--ink)}
+.chipgrid .chip.semua{grid-column:1 / -1}
+.search{display:flex;align-items:center;gap:7px;border:1px solid var(--line);
+  border-radius:var(--rad);padding:8px 11px;margin-bottom:8px;background:var(--bg)}
+.search input{border:0;outline:0;background:transparent;color:var(--text);
+  font-family:inherit;font-size:14px;width:100%;min-width:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.seg button{flex:1 1 0;border:0;background:var(--bg);color:var(--text);font-family:inherit;
+  font-size:12px;padding:8px 4px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:var(--onink)}
+
+/* ============================================================
+   KARTU GRID — Source Fund & Tag
+   Tujuan: SEMUA fund terlihat sekaligus walau jumlahnya bertambah.
+   • Jumlah kolom dihitung dari LEBAR TERSEDIA → baris turun ke bawah.
+   • 🆕 **Nama fund BOLEH DIPOTONG dengan tanda `…`** (maksimum 2 baris),
+     supaya lebih banyak kolom muat. Keputusan Bapak 25 Sep 2026:
+     *"coba nama fund dipotong saja.. biar muat.. sepertinya tidak terlalu
+      sulit mengenali nama walau terpotong"*
+   • 🔴 **ANGKA JANGAN DIPOTONG** — angka terpotong bisa salah baca
+     (mis. 22.057.864 terbaca 22.057). Angka hanya boleh patah di titik ribuan.
+   • Nama fund LENGKAP selalu bisa dibaca di:
+     ① tooltip (tekan lama) ② halaman Detail ③ penyaring/chip di Transaksi.
+   ============================================================ */
+.grid4{display:grid;gap:6px;margin-bottom:8px;align-items:start;
+  grid-template-columns:repeat(var(--kolom,2),minmax(0,1fr))}
+
+/* satu kartu kecil di dalam grid */
+.item{border:1px solid var(--line);border-radius:var(--rad);background:var(--bg);
+  padding:6px 7px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.item .baris{display:flex;align-items:flex-start;gap:3px;min-width:0}
+.item .ic{font-size:13px;flex:0 0 auto;line-height:1.25}
+/* nama — DIPOTONG dengan … setelah 2 baris */
+.item .nm{font-size:11px;font-weight:600;min-width:0;line-height:1.25;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow-wrap:break-word;word-break:normal}
+/* angka — TIDAK dipotong (hanya boleh patah di titik ribuan) */
+.item .val{font-size:10.5px;font-weight:700;margin-top:auto;line-height:1.3;letter-spacing:-.2px;
+  overflow-wrap:break-word;word-break:normal;font-variant-numeric:tabular-nums}
+.item .val.neg{color:var(--danger)}
+.item .sub{font-size:8.5px;color:var(--text2);line-height:1.35;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow-wrap:break-word;word-break:normal}
+.item.warn{border-color:var(--danger)}
+.item.warn .val{color:var(--danger)}
+
+.pill{font-size:10px;border:1px solid var(--line);border-radius:5px;padding:1px 5px;
+  color:var(--text2);margin-left:4px;white-space:nowrap}
+.pill.k{background:var(--ink);color:var(--onink);border-color:var(--ink)}
+.item .pill{margin-left:0;padding:0 4px;flex:0 0 auto}
+
+/* CATAT (TES) — layar input multi-jurnal (hitam-putih) */
+.tl-banner{font-size:11px;font-weight:700;border:1px dashed var(--text);border-radius:var(--rad);
+  padding:7px 10px;margin-bottom:6px;text-align:center}
+.tl-card{border:1px solid var(--line);border-radius:var(--rad);padding:10px;margin-bottom:8px;background:var(--bg)}
+.tl-card input,.tl-card select,.tl-row input,.tl-row select{width:100%;font:inherit;border:1px solid var(--line);
+  border-radius:8px;padding:8px;background:var(--bg);color:var(--text);min-width:0}
+.tl-row{padding:8px 0;border-bottom:1px dashed var(--line)}
+.tl-row:first-child{padding-top:0}
+.tl-row:last-child{border-bottom:0;padding-bottom:0}
+/* 🔴 SATU BARIS: fund · tag · D/K · harga · ✕ (permintaan Bapak 13 Okt 2026).
+   Lebar kolom diatur lewat --w1..--w5 supaya bisa menyesuaikan lebar layar.
+   🔴 19 Okt 2026: harga DIKUNCI (--w4) supaya sumber & tag dapat ruang lebih. */
+.tl-row{display:grid;gap:4px;align-items:center;
+  grid-template-columns:var(--w1,46px) var(--w2,58px) var(--w3,46px) var(--w4,90px) var(--w5,26px)}
+.tl-row select,.tl-row input{padding:7px 3px;font-size:var(--fs,11px)}
+.tl-sempit .tl-row{gap:3px}
+.tl-sempit .tl-row select,.tl-sempit .tl-row input{padding:7px 1px}
+.tl-sempit .tl-fund,.tl-sempit .tl-tag{padding-right:10px !important}
+/* fund & tag: teks di tengah, tapi sisakan ruang untuk panah pulldown di kanan
+   supaya panahnya TIDAK terpotong (keluhan Bapak 13 Okt 2026) */
+/* 🔴 19 Okt 2026: nama fund & tag ditulis PENUH (bukan SPB/RMH) — Bapak lupa
+   arti singkatannya. Nama kepanjangan dipotong "…" oleh CSS (text-overflow). */
+.tl-fund{font-weight:700;text-align:center;text-align-last:center;letter-spacing:-.3px;
+  padding-right:14px !important;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.tl-tag{text-align:center;text-align-last:center;letter-spacing:-.4px;
+  padding-right:14px !important;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.tl-jml{text-align:right;font-weight:700;letter-spacing:-.4px}
+/* 🔴 19 Okt 2026: D/K jadi SATU tombol berganti (Kredit ⇄ Debit).
+   Tag yang mengunci arah → tombol mati (abu-abu, tidak bisa diklik). */
+.tl-dk{display:block}
+.tl-dk button{width:100%;padding:7px 0;font-size:11px;border-radius:8px;letter-spacing:-.2px}
+.tl-dk button:disabled{cursor:default;opacity:.55}
+.tl-dk.auto button{color:var(--text2)}
+.tl-del{height:30px;padding:0;font-size:13px;line-height:1}
+.tl-del{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;height:36px;cursor:pointer;font:inherit}
+.tl-r{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.tl-r:last-child{border-bottom:0}
+.tl-r.sub{padding-left:12px;color:var(--text2);font-size:12px}
+.tl-tes{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.tl-tes:last-child{border-bottom:0}
+.tl-tes b{font-size:13px;overflow-wrap:anywhere}
+.tl-tes small{display:block;color:var(--text2);font-size:11px}
+/* TAG — borang tambah/ubah (konsep sama dengan keuangan Settings → TagsTab,
+   permintaan Bapak 19 Okt 2026). Hitam-putih, rapat, muat layar 50%. */
+.tf{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tf .tfk{flex:0 0 78px;font-size:11.5px;color:var(--text2)}
+.tf input[type=text],.tf select{flex:1 1 auto;min-width:0;font:inherit;font-size:12px;
+  border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--text)}
+.tfl{font-size:11.5px;color:var(--text2);margin-bottom:4px}
+.emj{display:grid;grid-template-columns:repeat(auto-fill,minmax(26px,1fr));gap:3px;margin-bottom:8px}
+.emj button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:3px 0;
+  font-size:14px;line-height:1.25;cursor:pointer}
+.emj button.on{background:var(--ink);border-color:var(--ink)}
+.tfcek{display:flex;align-items:center;gap:7px;font-size:12px;margin-bottom:8px;cursor:pointer}
+.tfcek input{width:16px;height:16px;flex:0 0 auto;margin:0}
+.trow{display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.trow:last-child{border-bottom:0}
+.trow .ic{flex:0 0 auto;font-size:14px}
+.trow .nm{flex:1 1 auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow .ar{flex:0 0 auto;font-size:10.5px;color:var(--text2);white-space:nowrap}
+.trow .btn-kecil{padding:5px 8px;font-size:11px}
+.item.kunci{background:var(--soft)}
+.btn-kecil{border:1px solid var(--text);background:var(--bg);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.btn-kecil:disabled{opacity:.35;cursor:default}
+.btn-utama{border:1px solid var(--ink);background:var(--ink);color:var(--onink);border-radius:8px;padding:10px;font:inherit;font-weight:700;cursor:pointer}
+
+/* tab bawah */
+.tabs{flex:0 0 auto;display:flex;border-top:1px solid var(--line);background:var(--bg);
+  padding-bottom:env(safe-area-inset-bottom);position:relative;z-index:30}
+.tabs button{flex:1 1 0;border:0;background:transparent;color:var(--text2);font-family:inherit;
+  font-size:10.5px;padding:7px 2px 8px;cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;gap:2px;min-height:50px;justify-content:center}
+.tabs button .ti{font-size:18px;line-height:1}
+.tabs button.on{color:var(--text);font-weight:700}
+
+/* bahasa */
+.langrow{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);
+  border-radius:var(--rad);margin-bottom:6px;background:var(--bg);cursor:pointer;width:100%;
+  font-family:inherit;font-size:14px;color:var(--text);text-align:left}
+.langrow.on{border-color:var(--ink);border-width:2px;padding:10px 11px;font-weight:700}
+.langrow .chk{margin-left:auto;font-size:16px}
+
+/* istilah */
+.grp{border:1px solid var(--line);border-radius:var(--rad);margin-bottom:8px;overflow:hidden}
+.grp .gh{padding:9px 12px;background:var(--soft);font-size:12px;font-weight:700;
+  border-bottom:1px solid var(--line)}
+.ist{display:flex;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px}
+.ist:last-child{border-bottom:0}
+.ist .id{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.ist .en{flex:1 1 0;min-width:0;color:var(--text2);overflow-wrap:anywhere}
+
+/* muat / kosong */
+.empty{text-align:center;color:var(--text2);font-size:12.5px;padding:30px 16px;line-height:1.7}
+.err{border:1px solid var(--danger);color:var(--danger);border-radius:var(--rad);
+  padding:12px;font-size:12.5px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<!-- DATA — diambil dari server oleh skrip di bawah -->
+
+<div class="head">
+  <button id="btnBack" hidden title="Kembali">‹</button>
+  <h1 class="h1" id="title">UangKu</h1>
+  <button id="btnRiwayat" hidden title="Riwayat">Riwayat</button>
+  <button id="btnAdd" hidden title="Tambah transaksi" class="plus">＋</button>
+  <button id="btnEdit" hidden title="Ubah transaksi" disabled>✎</button>
+  <button id="btnHapus" hidden title="Hapus transaksi" disabled>✕</button>
+</div>
+
+<!-- ---------------------------- DASHBOARD ---------------------------- -->
+<main class="body" id="pgDash">
+  <div id="dashIsi"></div>
+</main>
+
+<!-- ---------------------------- TRANSAKSI ---------------------------- -->
+<main class="body" id="pgTx" hidden>
+  <div class="chips" id="chips"></div>
+  <label class="search">🔎 <input id="cari" placeholder="Cari keterangan…" autocomplete="off"></label>
+  <div class="seg" id="segUrut"></div>
+  <div id="txSaldo"></div>
+  <div id="txDaftar"></div>
+</main>
+
+<!-- ---------------------------- DETAIL ---------------------------- -->
+
+<!-- ---------------------------- PENGATURAN ---------------------------- -->
+<main class="body" id="pgSet" hidden>
+  <div id="setIsi"></div>
+</main>
+
+<!-- ----------------------- SUB HALAMAN SETTING ----------------------- -->
+<main class="body" id="pgInput" hidden>
+  <div id="inputIsi"></div>
+</main>
+<main class="body" id="pgSub" hidden>
+  <div id="subIsi"></div>
+</main>
+
+<nav class="tabs" id="tabs" hidden>
+  <button data-tab="dash" class="on"><span class="ti">📊</span><span id="tbDash">Dashboard</span></button>
+  <button data-tab="tx"><span class="ti">🧾</span><span id="tbTx">Transaksi</span></button>
+  <button data-tab="set"><span class="ti">⚙️</span><span id="tbSet">Pengaturan</span></button>
+</nav>
+
+
+<!-- ---------------------------- RIWAYAT ---------------------------- -->
+<main class="body" id="pgRiwayat" hidden>
+  <div id="riwayatIsi"></div>
+</main>
+
+<!-- ---------------------------- PESAN SINGKAT ---------------------------- -->
+<div id="pesanWadah"></div>
+
+<!-- ---------------------------- GERBANG PIN ---------------------------- -->
+<div id="gerbang">
+  <div class="gerbang-kartu">
+    <div class="gerbang-judul">UangKu</div>
+    <div class="gerbang-ket">Masukkan PIN untuk menyambung ke server.</div>
+    <label class="gerbang-label">PIN</label>
+    <input id="gPin" type="text" class="sandi" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="PIN akses">
+    <label class="gerbang-label">Alamat server</label>
+    <input id="gAlamat" type="text" autocomplete="off">
+    <button id="gMasuk" class="gerbang-tombol">Simpan &amp; sambung</button>
+    <div class="gerbang-pesan" id="gerbangPesan"></div>
+    <div class="gerbang-kaki">PIN disimpan di perangkat ini saja. Data keuangan tidak ada di dalam berkas ini.</div>
+  </div>
+</div>
+
+<style>
+/* gaya tambahan — sepadan dengan rancangan hitam-putih yang sudah ada */
+#gerbang{
+  position:fixed; inset:0; z-index:50; background:var(--bg,#fff);
+  display:flex; align-items:center; justify-content:center; padding:16px;
+}
+#gerbang[hidden]{display:none}
+.gerbang-kartu{width:100%; max-width:340px; border:1px solid #ddd; border-radius:10px; padding:14px}
+.gerbang-judul{font-size:19px; font-weight:700; margin-bottom:4px}
+.gerbang-ket{font-size:13px; color:#666; margin-bottom:10px}
+.gerbang-label{display:block; font-size:12px; color:#666; margin:8px 0 3px}
+.gerbang-kartu input{width:100%; padding:9px; font-size:16px; border:1px solid #ddd; border-radius:6px}
+.gerbang-tombol{
+  width:100%; margin-top:12px; padding:11px; font-size:15px; font-weight:600;
+  border:0; border-radius:8px; background:#111; color:#fff;
+}
+.gerbang-pesan{margin-top:8px; font-size:13px; display:none}
+.gerbang-pesan.tampil{display:block}
+.gerbang-pesan.salah{color:#c00; font-weight:600}
+.gerbang-kaki{margin-top:10px; font-size:11px; color:#888; line-height:1.4}
+#btnRiwayat{
+  border:1px solid #ddd; background:none; color:inherit; font-size:12px;
+  padding:4px 8px; border-radius:6px; margin-left:auto;
+}
+/* ✎ Edit & ✕ Hapus — sejajar dengan Riwayat & ＋ (order Bapak 15 Okt 2026).
+   ABU-ABU = belum ada baris dipanggil · HITAM = sudah ada baris dipanggil. */
+#btnEdit,#btnHapus{
+  border:1px solid #ddd; background:none; color:#aaa; font-size:15px;
+  line-height:1; padding:4px 9px; border-radius:6px;
+}
+/* 🔴 HITAM 100% saat baris dipanggil (permintaan Bapak 15 Okt 2026:
+   *"seharusnya warna hitam 100%"*). Jangan pakai opacity — opacity membuat
+   tombol terlihat abu tipis walau warnanya sudah hitam. */
+#btnEdit.siap,#btnHapus.siap{
+  border-color:#000; color:#000; font-weight:700; opacity:1;
+}
+#btnEdit:disabled,#btnHapus:disabled{opacity:.45; cursor:default}
+/* baris pajak otomatis — angka hitungan sistem, boleh dikoreksi Bapak */
+.tl-jml.auto{border-color:#111; font-weight:700}
+/* 💬 pesan singkat — muncul di bawah, hilang sendiri, tidak perlu diklik */
+#pesanWadah{
+  position:fixed; left:0; right:0; bottom:64px; z-index:60;
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  pointer-events:none; padding:0 12px;
+}
+.pesan{
+  max-width:420px; padding:9px 14px; border-radius:8px; font-size:13px;
+  line-height:1.35; background:#111; color:#fff; border:1px solid #111;
+  opacity:0; transform:translateY(8px); transition:opacity .25s, transform .25s;
+  box-shadow:0 2px 10px rgba(0,0,0,.18);
+}
+.pesan.tampil{opacity:1; transform:translateY(0)}
+.pesan.salah{background:#fff; color:#c00; border-color:#c00; font-weight:600}
+/* kolom PIN disamarkan tanpa type=password — supaya Chrome tidak menawarkan
+   "Save password?" setiap kali menyimpan (keluhan Bapak 15 Okt 2026) */
+input.sandi{-webkit-text-security:disc; text-security:disc}
+/* baris transaksi yang sedang DIPANGGIL (diketuk) — tanda hitam-putih, bukan warna */
+.txt tbody tr[data-tx]{cursor:pointer}
+.txt tbody tr.dipanggil td{background:var(--soft)}
+.txt tbody tr.dipanggil td:first-child{box-shadow:inset 3px 0 0 var(--ink)}
+/* 🔴 ANGKA SALDO PANJANG — jangan terpotong (permintaan Bapak 13 Okt 2026).
+   Angka penuh seperti 26.504.730,59 lebih panjang daripada "26,50 jt".
+   Kartu fund: angka boleh PATAH di titik ribuan (bukan dipotong "…").
+   Kotak 4 kolom & kepala chip: huruf dikecilkan sedikit supaya tetap utuh. */
+.item .val{font-size:10.5px;letter-spacing:-.2px}
+.saldo .grid.k4 .cell .v{font-size:11.5px;letter-spacing:-.3px}
+.saldo .grid .cell .v{font-size:12px;letter-spacing:-.3px}
+.chips .kepala .pn{font-size:10px;letter-spacing:-.2px}
+.item .sub{font-size:8.5px}
+
+/* pita peringatan "bulan ini belum dibuka" — hitam-putih, warna hanya untuk peringatan */
+.pita-perlu{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0;
+  padding:8px 10px; border:1px solid currentColor; border-radius:8px;
+  font-size:13px; line-height:1.35;
+}
+.pita-perlu .btn-kecil{margin-left:auto}
+/* peringatan tag Transfer di layar Catat — hitam-putih, warna hanya untuk peringatan */
+.peringatan-tag{
+  margin:0 0 8px; padding:8px 10px; border:1px solid currentColor; border-radius:8px;
+  font-size:12.5px; line-height:1.4;
+}
+/* Reimburse: daftar hutang tetap ringkas dan bisa dibaca di HP maupun PC. */
+.tl-hutang{
+  display:flex; flex-direction:column; gap:5px; margin:8px 0 2px;
+  padding:8px; border:1px solid var(--line); border-radius:7px;
+  font-size:12px; line-height:1.4;
+}
+.tl-hutang select{
+  width:100%; min-width:0; min-height:36px; padding:6px 8px;
+  background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px;
+  text-overflow:ellipsis;
+}
+.tl-hutang small{color:var(--muted); overflow-wrap:anywhere}
+@media (prefers-color-scheme: dark){
+  #gerbang{background:#000; color:#eee}
+  .gerbang-kartu{border-color:#333}
+  .gerbang-kartu input{background:#000; color:#eee; border-color:#333}
+  .gerbang-tombol{background:#eee; color:#000}
+  .gerbang-pesan.salah{color:#ff6b6b}
+  .gerbang-ket,.gerbang-label,.gerbang-kaki{color:#999}
+  #btnRiwayat{border-color:#333}
+}
+/* ⚠️ Tema gelap aplikasi memakai kelas html.dark — BUKAN prefers-color-scheme.
+   Bug nyata 15 Okt 2026: aturan prefers-color-scheme membuat tombol ✎ ✕
+   menjadi PUTIH di atas latar PUTIH (komputer bertema gelap, aplikasi terang)
+   → tombol nyaris tak terlihat. Karena itu hanya html.dark yang dipakai. */
+html.dark #btnEdit,html.dark #btnHapus{border-color:#333; color:#666}
+html.dark #btnEdit.siap,html.dark #btnHapus.siap{border-color:#fff; color:#fff; opacity:1}
+html.dark .pesan{background:#eee; color:#000; border-color:#eee}
+html.dark .pesan.salah{background:#000; color:#ff6b6b; border-color:#ff6b6b}
+</style>
+
+<script>
+'use strict';
+
+/* ============================================================
+   1. BACA DATA
+   ============================================================ */
+var DATA;
+try {
+  DATA = JSON.parse(document.getElementById('data-uangku').textContent);
+} catch (e) {
+  DATA = null;
+}
+
+var BULAN = (DATA && DATA.bulan && DATA.bulan.length) ? DATA.bulan : [];
+
+/* ============================================================
+   2. BAHASA — ID ↔ EN
+   ============================================================ */
+var KAMUS = {
+  'Dashboard':'Dashboard','Transaksi':'Transactions','Pengaturan':'Settings',
+  'Total semua fund':'Total all funds','Tersedia':'Available','Diblokir':'Blocked',
+  'Titipan':'Held for others','Saldo akhir':'Closing balance','Saldo awal':'Opening balance',
+  'Masuk':'In','Keluar':'Out','Selisih':'Net','Bulan':'Month',
+  'Sumber fund · saldo akhir':'Source funds · closing balance',
+  'Ringkasan bulan ini':'This month summary','Dikecualikan':'Excluded',
+  'Bunga & pajak bulan ini':'Interest & tax this month','Bunga':'Interest','Pajak':'Tax',
+  'Bunga neto':'Net interest','cocok mutasi bank':'matches bank statement',
+  'transaksi':'transactions','Transaksi terbaru':'Recent transactions',
+  'Semua Fund':'All funds','Cari keterangan…':'Search description…','Semua':'All',
+  'Semua Tag':'All tags','Tanggal':'Date','Urutkan':'Sort by',
+  'Keterangan':'Description','Tag':'Tag','Fund':'Fund','Tanggal':'Date','Jumlah':'Amount',
+  'Tgl':'Date','Tipe':'Type',
+  'Sumber dana (fund)':'Source fund','Tag — menentukan artinya':'Tag — decides the meaning',
+  'Daftar Fund':'Fund list','Daftar Tag':'Tag list','Pajak & Bunga':'Tax & Interest',
+  'Bahasa':'Language','Daftar Istilah':'Glossary','Tentang':'About',
+  'Bulan Baru':'New month','Bulan terakhir':'Last month','Bulan berikutnya':'Next month',
+  'Buka bulan baru':'Open new month','Buka bulan baru?':'Open a new month?',
+  'Bulan baru siap':'New month is ready','Bulan itu sudah siap':'That month is already ready',
+  'Saldo awal bulan baru diambil dari saldo akhir bulan terakhir, lalu bulan lama dikunci.':'The opening balance of the new month comes from the closing balance of the last month, then the old month is locked.',
+  'Lakukan ini sekali setiap awal bulan, sebelum mencatat transaksi pertama.':'Do this once at the start of each month, before recording the first transaction.',
+  'Saldo awal bulan baru diambil dari saldo akhir bulan terakhir, lalu bulan lama dikunci supaya tidak berubah lagi.':'The opening balance of the new month comes from the closing balance of the last month, then the old month is locked so it cannot change again.',
+  'Tag "Transfer" artinya uang PINDAH TEMPAT — tidak dihitung di Ringkasan bulan ini.':'The "Transfer" tag means money MOVED PLACE — it is not counted in this month\'s Summary.',
+  'Kalau ini belanja biasa, ganti tagnya (mis. Rumah / Pribadi / Pet).':'If this is an ordinary expense, change the tag (e.g. Rumah / Pribadi / Pet).',
+  'Bulan ini belum dibuka':'This month is not open yet',
+  'buka dulu supaya bisa mencatat':'open it first so you can record',
+  'Buka sekarang':'Open now',
+  'Riwayat':'History','Ubah transaksi':'Edit transaction','Hapus transaksi':'Delete transaction',
+  'Simpan perubahan':'Save changes','Batal':'Cancel','Mengubah transaksi':'Editing transaction',
+  'tekan Simpan kalau sudah benar.':'press Save when it is correct.',
+  'Perubahan tersimpan.':'Changes saved.',
+  'Ketuk satu baris transaksi dulu, baru tekan Edit.':'Tap a transaction row first, then press Edit.',
+  'Ketuk satu baris transaksi dulu, baru tekan Hapus.':'Tap a transaction row first, then press Delete.',
+  'Hapus transaksi ini?':'Delete this transaction?',
+  'Bisa dipulihkan dari layar Riwayat.':'It can be restored from the History screen.',
+  'Sudah dihapus. Bisa dipulihkan dari Riwayat.':'Deleted. It can be restored from History.',
+  'Bulan ini terkunci — tidak bisa diubah.':'This month is locked — it cannot be edited.',
+  'Bulan ini terkunci — tidak bisa dihapus.':'This month is locked — it cannot be deleted.',
+  'Pajak dihitung otomatis':'Tax calculated automatically',
+  'Saldo': 'Balance','jumlah transaksi':'transactions',
+  'dari':'of','Terkunci':'Locked','Terbuka':'Open','tidak ada transaksi':'no transactions',
+  'Belum ada data':'No data yet','Tidak ketemu':'Not found',
+  'Transfer · Pinjam · Reimburse · Koreksi · Hutang':'Transfer · Lend · Reimburse · Correction · Debt',
+  'Dasar':'Core','Akun':'Account','Aplikasi':'App','Tampilan':'Display','Informasi':'Info',
+  'Ikut dihitung':'Included','Tidak dihitung':'Excluded','Sistem':'System',
+  'Kena pajak':'Taxable','Satu arah':'One-way','Dua arah':'Two-way',
+  'Bebas':'Free','ya':'yes','tidak':'no','Saldo minimum':'Minimum balance',
+  'Bagikan / simpan':'Share / save','Gelap':'Dark','Terang':'Light',
+  'Versi HP — dibuat':'Mobile version — built','Angka memakai aturan yang sama dengan':'Numbers use the same rules as',
+  'Simpan ke layar utama':'Save to home screen','sudah dipasang':'already installed',
+  'Kembali':'Back','Tambah':'Add','pajak':'tax','dikecualikan':'excluded',
+'Debit':'Debit','Kredit':'Credit',
+  'Tambah Tag Baru':'Add new tag','Ubah Tag':'Edit tag','Nama tag':'Tag name',
+  'Ikon':'Icon','Jurnal':'Journal','Kena pajak otomatis':'Tax automatically',
+  'Muncul di Belanja':'Show in Shopping','Simpan perubahan':'Save changes',
+  'Tag baru sudah ditambahkan.':'New tag added.','Tag sudah diubah.':'Tag updated.',
+  'Tag sudah dihapus.':'Tag deleted.','Tag sistem tidak bisa diubah.':'System tags cannot be edited.',
+  'Tag sistem tidak bisa dihapus.':'System tags cannot be deleted.',
+  'Nama tag belum diisi.':'Tag name is empty.','Nama tag paling banyak 30 huruf.':'Tag name is at most 30 characters.',
+  'Tag yang masih dipakai transaksi tidak bisa dihapus.':'A tag still used by transactions cannot be deleted.',
+  'Versi HP ini hanya untuk MELIHAT.':'This mobile version is for VIEWING only.',
+  'Versi HP ini hanya untuk MELIHAT. Menambah atau mengubah tag dilakukan di halaman cloud (yang bisa mencatat).':'This mobile version is for VIEWING only. Add or edit tags on the cloud page (the one that can record).',
+  'Arah tag: keluar = Kredit · masuk = Debit. Hanya 4 tag yang bebas dua arah: Transfer · Pinjam · Koreksi · Reimburse.':'Tag direction: out = Credit · in = Debit. Only 4 tags are free two-way: Transfer · Lend · Correction · Reimburse.',
+  'mis. Sekolah':'e.g. School','Ubah / hapus tag':'Edit / delete tag',
+  'Pilih sumber dana':'Choose source fund','Semua Fund':'All funds',
+  'Sumber dana':'Source fund',
+  'kotak uang':'money boxes','penentu makna':'decides the meaning',
+  'rate & potongan':'rates & deduction','padanan istilah keuangan':'financial term pairs',
+  'tentang berkas ini':'about this file','Indonesia ↔ English':'Indonesian ↔ English',
+  'Daftar Fund':'Fund list','Daftar Tag':'Tag list','daftar fund':'fund list',
+  'hari ini':'today','Rumus & aturan':'Formula & rules','Pajak & Bunga':'Tax & interest',
+  'Kena pajak':'Taxable','Terkunci':'Locked','tidak ada transaksi':'no transactions',
+  'Pilih bahasa':'Choose language','Simpan ke layar utama':'Save to home screen',
+  'Belum ada data.':'No data yet.','Tidak ketemu':'Not found',
+  'masuk':'in','keluar':'out','catatan':'records','Bulan':'Month',
+  'Otomatis':'Auto','awal':'open','Semua fund terlihat sekaligus — diurutkan sesuai nomor urut yang Bapak atur di komputer.':'All funds at a glance — ordered by the sequence you set on the computer.',
+  'Nama panjang dipotong dengan … — tekan lama kartu untuk melihat nama lengkap.':'Long names are shortened with … — press and hold a card to see the full name.'
+};
+
+var LANG = 'id';
+try { LANG = localStorage.getItem('uangku-lang') === 'en' ? 'en' : 'id'; } catch (e) { /* diam */ }
+
+/* terjemahkan HANYA teks (bukan angka, bukan nama fund/tag) */
+function t(teks) {
+  if (LANG !== 'en' || !teks) return teks;
+  var s = String(teks);
+  if (KAMUS[s] !== undefined) return KAMUS[s];
+  /* ganti kata di dalam kalimat (kata panjang dulu) */
+  var kunci = Object.keys(KAMUS).sort(function (a, b) { return b.length - a.length; });
+  for (var i = 0; i < kunci.length; i++) {
+    var k = kunci[i];
+    if (k.length < 3) continue;
+    if (s.indexOf(k) !== -1) s = s.split(k).join(KAMUS[k]);
+  }
+  return s;
+}
+
+/* ============================================================
+   3. ALAT ANGKA & TANGGAL
+   ============================================================ */
+var NAMA_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus',
+  'September','Oktober','November','Desember'];
+var HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+
+function rp(n) {
+  var neg = n < 0;
+  var a = Math.abs(Math.round(n));
+  var s = String(a).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (neg ? '−' : '') + s;
+}
+/* 🔴 SELALU 2 DESIMAL (keputusan Bapak 13 Okt 2026).
+   Dulu: 10.000 → "10.000" (tanpa ,00). Sekarang: "10.000,00".
+   Alasan: angka uang harus konsisten supaya tidak salah baca. */
+function rp2(n) {
+  var neg = n < 0;
+  var a = Math.abs(n);
+  var bulat = Math.floor(a + 1e-9);
+  var sen = Math.round((a - bulat) * 100);
+  if (sen === 100) { bulat++; sen = 0; }
+  var s = String(bulat).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  s += ',' + (sen < 10 ? '0' + sen : sen);
+  return (neg ? '−' : '') + s;
+}
+/* 🔴 ANGKA SALDO TIDAK DISINGKAT — harus akurat sampai sen.
+   Permintaan Bapak 13 Okt 2026: *"jangan 25,5jt ini tidak memberi informasi
+   yg tepat.. seharusnya ditulis 26.504.730,59"*.
+   Nama fungsi dipertahankan supaya semua pemanggil tetap jalan. */
+function rpRingkas(n) {
+  return rp2(n);
+}
+/* Angka panjang boleh PATAH di titik ribuan — bukan di tengah angka.
+   Dipakai di kartu kecil supaya angka TIDAK terpotong di layar sempit. */
+function pecahAngka(teks) {
+  return String(teks).replace(/\./g, '.<wbr>').replace(',', ',<wbr>');
+}
+/* tanggal ringkas untuk kolom tabel: "24 Sep" (bulan sudah dipilih di kepala) */
+function tglRingkas(iso) {
+  var p = String(iso).split('-');
+  return parseInt(p[2], 10) + ' ' + NAMA_BULAN[parseInt(p[1], 10) - 1].slice(0, 3);
+}
+function tglPanjang(iso) {
+  var p = String(iso).split('-');
+  var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+  return HARI[d.getDay()] + ', ' + parseInt(p[2], 10) + ' ' + NAMA_BULAN[d.getMonth()] + ' ' + d.getFullYear();
+}
+function hariIniISO() {
+  var d = new Date();
+  var b = d.getMonth() + 1, t = d.getDate();
+  return d.getFullYear() + '-' + (b < 10 ? '0' + b : b) + '-' + (t < 10 ? '0' + t : t);
+}
+function esc(s) {
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function ikonTag(nama) {
+  var arr = TAG();
+  for (var i = 0; i < arr.length; i++) if (arr[i].nama === nama) return arr[i].ikon;
+  return '🏷️';
+}
+
+/* ============================================================
+   4. KEADAAN
+   ============================================================ */
+var idxBulan = 0;                 /* 0 = bulan terbaru */
+/* fund awal layar Transaksi (rekomendasi Bapak 8 Okt 2026). '' = semua fund */
+var FUND_AWAL = 'Superbank';
+var fundSaring = FUND_AWAL;
+var chipsTerbuka = false;           /* grid source fund tertutup (hemat ruang) */
+/* URUTAN tampilan Transaksi — 4 cara melihat (permintaan Bapak 25 Sep 2026):
+   *"pilih sumber fund > superbank > tampil seluruh transaksi superbank saja..
+    baik debit atau kredit.. di sort by tanggal.. dan bisa sort by tag atau
+    sort by debit / kredit"* */
+var urut = 'tanggal';             /* tanggal · tag · masuk · keluar */
+var tagSaring = '';               /* '' = semua tag (dipakai saat urut = 'tag') */
+var tagTerbuka = false;           /* daftar tag terbuka (hemat ruang) */
+var cariTeks = '';
+
+/* daftar pilihan urutan di atas daftar transaksi */
+var URUT = [
+  ['tanggal', '📅', 'Tanggal'],
+  ['tag',     '🏷️', 'Tag'],
+  ['masuk',   '＋',  'Masuk'],
+  ['keluar',  '−',  'Keluar']
+];
+
+/* ============================================================
+   4b. JALUR SERVER (UangKu versi cloud)
+   ------------------------------------------------------------
+   Sumber data = Worker (bukan berkas ini). PIN disimpan di
+   perangkat ini saja. Tampilan TIDAK diubah sama sekali —
+   yang berganti hanya dari mana angkanya datang.
+   ============================================================ */
+var CLOUD = {
+  pin: (function () { try { return localStorage.getItem('uangku.pin') || ''; } catch (e) { return ''; } })(),
+  alamat: (function () {
+    try { return localStorage.getItem('uangku.alamat') || 'https://uangku-api.suwandhih.workers.dev'; }
+    catch (e) { return 'https://uangku-api.suwandhih.workers.dev'; }
+  })(),
+  bulanMaks: 6
+};
+
+function simpanCloud() {
+  try {
+    localStorage.setItem('uangku.pin', CLOUD.pin);
+    localStorage.setItem('uangku.alamat', CLOUD.alamat);
+  } catch (e) { /* diam */ }
+}
+
+/** Panggil Worker. Semua nilai lewat JSON — tidak ada SQL dari halaman. */
+function panggilServer(aksi, tambahan) {
+  var isi = { pin: CLOUD.pin, aksi: aksi };
+  if (tambahan) { for (var k in tambahan) { if (tambahan.hasOwnProperty(k)) isi[k] = tambahan[k]; } }
+  return fetch(CLOUD.alamat, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(isi)
+  }).then(function (r) {
+    return r.json().then(function (j) {
+      if (r.status === 401) throw new Error('PIN salah');
+      if (!j.ok) throw new Error(j.error || ('Gagal (HTTP ' + r.status + ')'));
+      return j;
+    });
+  }).catch(function (e) {
+    if (e && e.message) throw e;
+    throw new Error('Tidak bisa menghubungi server');
+  });
+}
+
+/* keadaaan tampilan terkunci selama data dimuat */
+var SIAP = false;
+
+/* Baris transaksi yang sedang "dipanggil" (diketuk) di layar Transaksi.
+   0 = belum ada. Selama 0, tombol ✎ dan ✕ di kepala berwarna ABU-ABU.
+   Begitu ada baris dipanggil, keduanya menjadi HITAM (order Bapak 15 Okt 2026). */
+var barisDipilih = 0;
+
+var layar = 'dash';
+var subNama = '';
+var riwayatLayar = [];
+
+function B() { return BULAN[idxBulan] || null; }
+function FUND() { return B() ? B().fund : []; }
+function TAG() { return B() ? B().tag : []; }
+function TX() { return B() ? B().tx : []; }
+
+/* ============================================================
+   5. TUKAR LAYAR
+   ============================================================ */
+var JUDUL = {
+  dash: function () { return t('Dashboard'); },
+  tx: function () { return t('Transaksi'); },
+  input: function () { return t('Catat'); },
+  riwayat: function () { return t('Riwayat'); },
+  set: function () { return t('Pengaturan'); }
+};
+
+function tampil(nama, sub) {
+  layar = nama; subNama = sub || '';
+  ['pgDash','pgTx','pgInput','pgSet','pgSub','pgRiwayat'].forEach(function (id) {
+    document.getElementById(id).hidden = true;
+  });
+  var peta = { dash: 'pgDash', tx: 'pgTx', input: 'pgInput', set: 'pgSet', sub: 'pgSub', riwayat: 'pgRiwayat' };
+  document.getElementById(peta[nama === 'sub' ? 'sub' : nama] || 'pgDash').hidden = false;
+
+  document.getElementById('btnBack').hidden = (nama === 'dash');
+  document.getElementById('btnAdd').hidden = (nama !== 'tx');
+  document.getElementById('btnRiwayat').hidden = (nama !== 'tx');
+  document.getElementById('btnEdit').hidden = (nama !== 'tx');
+  document.getElementById('btnHapus').hidden = (nama !== 'tx');
+  if (nama !== 'tx') barisDipilih = 0;
+  siapkanTombolBaris();
+  document.getElementById('title').textContent =
+    (nama === 'sub' ? t(sub) : JUDUL[nama]()) + ' · ' + (B() ? B().labelSingkat : '');
+  document.querySelectorAll('.tabs button').forEach(function (b) {
+    var tb = b.getAttribute('data-tab');
+    b.classList.toggle('on', tb === (nama === 'dash' ? 'dash' : (nama === 'tx' || nama === 'input') ? 'tx' : 'set'));
+  });
+  document.querySelector('.body:not([hidden])').scrollTop = 0;
+  gambar();
+}
+
+function ke(nama, sub) {
+  if (layar !== nama || (nama === 'sub' && subNama !== sub)) riwayatLayar.push([layar, subNama]);
+  tampil(nama, sub);
+}
+function kembali() {
+  var s = riwayatLayar.pop();
+  if (s) tampil(s[0], s[1]); else tampil('dash');
+}
+
+/* ============================================================
+   6. GAMBAR — DASHBOARD
+   ============================================================ */
+function kartuRingkas(r) {
+  return '<div class="card"><div class="cbody">' +
+    '<div class="crow"><span class="cl">' + t('Masuk') + '</span><b class="mono">+' + rp2(r.masuk) + '</b></div>' +
+    '<div class="crow"><span class="cl">' + t('Keluar') + '</span><b class="mono">−' + rp2(r.keluar) + '</b></div>' +
+    '<div class="crow"><span class="cl">' + t('Selisih') + '</span><b class="mono">' +
+      (r.selisih < 0 ? '−' : '+') + rp2(Math.abs(r.selisih)) + '</b></div>' +
+    '<div class="crow"><span class="cl">' + t('Dikecualikan') + '</span>' +
+      '<span class="mini">' + t('Transfer · Pinjam · Reimburse · Koreksi · Hutang') + '</span></div>' +
+    '</div></div>';
+}
+
+function gbrDash() {
+  var b = B();
+  if (!b) {
+    document.getElementById('dashIsi').innerHTML =
+      '<div class="err"><b>Belum ada data.</b><br><br>' +
+      'Berkas ini perlu diisi angka dulu dari komputer:<br>' +
+      '<code>node tools\\siapkan-data.cjs</code><br><br>' +
+      'Setelah itu buka lagi berkas ini di HP.</div>';
+    return;
+  }
+  var r = b.ringkas;
+  var h = '';
+
+  /* ① SUMBER FUND — PALING ATAS, semua fund + saldo akhir.
+     Permintaan Bapak 25 Sep 2026: *"di posisi paling atas sumber fund dengan
+     saldo akhir superbank Rp..... < saldo akhir ditampilkan"* dan
+     *"di tampil semua tanpa di hide"* → SEMUA fund (termasuk 0) ditampilkan. */
+  h += pitaBulanBaru();
+  h += '<div class="sec">' + t('Sumber fund · saldo akhir') + '</div>' +
+    kisiFund(document.getElementById('dashIsi'));
+
+  /* ② peringatan saldo minimum */
+  var kurang = FUND().filter(function (f) {
+    return f.minSaldo !== null && f.minSaldo !== undefined && f.saldo < f.minSaldo;
+  });
+  if (kurang.length) {
+    h += '<div class="alert">⚠️ ' + kurang.length + ' fund di bawah ' + t('Saldo minimum').toLowerCase() +
+      ' <span class="go" data-ke="fund">lihat ›</span></div>';
+  }
+
+  /* ③ total semua fund */
+  h += '<div class="saldo"><div class="top">' +
+    '<div class="k">' + t('Total semua fund') + ' · ' + esc(b.label) + '</div>' +
+    '<div class="v mono">' + rp2(r.total) + ' <small>Rp</small></div></div>' +
+    '<div class="grid">' +
+    '<div class="cell"><div class="k">' + t('Tersedia') + '</div><div class="v mono">' + rpRingkas(r.tersedia) + '</div></div>' +
+    '<div class="cell"><div class="k">' + t('Diblokir') + ' 🔒</div><div class="v mono">' + rpRingkas(r.diblokir) + '</div></div>' +
+    '<div class="cell"><div class="k">' + t('Titipan') + ' 👥</div><div class="v mono">' + rpRingkas(r.titipan) + '</div></div>' +
+    '</div></div>';
+
+  /* ringkasan */
+  h += '<div class="sec">' + t('Ringkasan bulan ini') + '</div>' + kartuRingkas(r);
+
+  /* bunga & pajak */
+  h += '<div class="sec">' + t('Bunga & pajak bulan ini') + '</div>' +
+    '<div class="card"><div class="cbody">' +
+    '<div class="crow"><span class="cl">' + t('Bunga') + ' 🌸</span><b class="mono">+' + rp2(r.bunga) + '</b>' +
+      '<span class="mini">' + r.nBunga + ' ' + t('transaksi') + '</span></div>' +
+    '<div class="crow"><span class="cl">' + t('Pajak') + ' 🧾</span><b class="mono">−' + rp2(r.pajak) + '</b>' +
+      '<span class="mini">' + r.nPajak + ' ' + t('transaksi') + '</span></div>' +
+    '<div class="crow"><span class="cl">' + t('Bunga neto') + '</span><b class="mono">+' + rp2(r.bungaNeto) + '</b>' +
+      '<span class="mini">' + t('cocok mutasi bank') + '</span></div>' +
+    '</div></div>';
+
+  /* transaksi terbaru */
+  var terbaru = TX().slice(0, 4);
+  h += '<div class="sec">' + t('Transaksi terbaru') + '</div>';
+  if (!terbaru.length) {
+    h += '<div class="empty">' + t('tidak ada transaksi') + '</div>';
+  } else {
+    h += tabelTx([{ judul: '', isi: terbaru.map(function (x) { return barisTabel(x, false); }).join('') }]);
+  }
+
+  /* Navigasi ke Transaksi TIDAK pakai tombol di sini — cukup tab bawah
+     Dashboard | Transaksi | Pengaturan (keputusan Bapak 25 Sep 2026). */
+
+  document.getElementById('dashIsi').innerHTML = h;
+  pasangKlik(document.getElementById('dashIsi'));
+}
+
+/* ============================================================
+   DAFTAR TRANSAKSI = TABEL (meniru Transaksi di keuangan)
+   Dipakai bersama oleh Dashboard (Transaksi terbaru) dan Transaksi — C19.
+   ============================================================ */
+
+/* satu baris tabel. pr = bagian dari pasangan (transfer / bunga + pajak) */
+function barisTabel(x, pr) {
+  var masuk = x.arah === 'D';
+  var kelas = (pr ? 'pr' : '') + (x.id === barisDipilih ? ' dipanggil' : '');
+  return '<tr data-tx="' + x.id + '"' + (kelas ? ' class="' + kelas + '"' : '') + '>' +
+    '<td class="c-tgl">' + tglRingkas(x.tanggal) + '</td>' +
+    '<td><div class="ket" title="' + esc(x.ket) + '">' + esc(x.ket) +
+      (x.pasangan ? ' <span class="bd">⇄</span>' : '') +
+      (x.pajak ? ' <span class="bd pajak">' + t('pajak') + '</span>' : '') +
+      (x.hutang ? ' <span class="bd" title="' + esc(t('Sudah dibayar') + ' ' + rp2(x.hutang.dibayar) + ' · ' + t('Sisa') + ' ' + rp2(x.hutang.sisa)) + '">' +
+        (x.hutang.status === 'lunas' ? '🟢 ' + t('Lunas') :
+          x.hutang.status === 'dicicil' ? '🟡 ' + t('Dicicil') + ' ' + rp2(x.hutang.dibayar) :
+          '🔴 ' + t('Belum Diganti')) + '</span>' : '') +
+      (x.loanId ? ' <span class="bd" title="' + esc(t('Pembayaran hutang') + ' #' + x.loanId) + '">🔗 #' + x.loanId + '</span>' : '') + '</div>' +
+      '<div class="sub" title="' + esc(t(x.tag) + ' · ' + x.fund) + '">' + ikonTag(x.tag) + ' ' +
+      esc(t(x.tag)) + ' · ' + esc(x.fund) + '</div></td>' +
+    '<td class="c-dk">' + (masuk ? 'D' : 'K') + '</td>' +
+    '<td class="c-jml">' + (masuk ? '+' : '−') + rp2(x.jumlah) + '</td>' +
+    '</tr>';
+}
+
+/* kerangka tabel. grup = [{ judul: html kelompok (boleh kosong), isi: baris html }] */
+function tabelTx(grup) {
+  var h = '<div class="txw"><table class="txt"><thead><tr>' +
+    '<th class="c-tgl">' + t('Tgl') + '</th>' +
+    '<th>' + t('Keterangan') + '</th>' +
+    '<th class="c-dk">' + t('Tipe') + '</th>' +
+    '<th class="c-jml">' + t('Jumlah') + '</th>' +
+    '</tr></thead><tbody>';
+  grup.forEach(function (g) {
+    if (g.judul) h += '<tr class="grp"><td colspan="4">' + g.judul + '</td></tr>';
+    h += g.isi;
+  });
+  return h + '</tbody></table></div>';
+}
+
+/* satu kelompok: pasangan dirapatkan HANYA kalau KEDUA anggotanya ada di kelompok ini
+   (aturan 25 Sep: pasangan Bunga + Pajak beda tag tidak boleh tampil dua kali). */
+function rowsKelompok(arr) {
+  var h = '', sudah = {};
+  arr.forEach(function (x) {
+    if (sudah[x.id]) return;
+    var anggota = anggotaPasangan(x);
+    var seKelompok = anggota.length > 1 && anggota.every(function (y) {
+      return arr.indexOf(y) !== -1;
+    });
+    if (seKelompok) {
+      anggota.forEach(function (y) { sudah[y.id] = 1; h += barisTabel(y, true); });
+      return;
+    }
+    sudah[x.id] = 1;
+    h += barisTabel(x, false);
+  });
+  return h;
+}
+
+/* ============================================================
+   7. GAMBAR — TRANSAKSI
+   ============================================================ */
+
+/* pilihan urutan (Tanggal · Tag · Masuk ＋ · Keluar −) */
+function gambarSegUrut() {
+  var w = document.getElementById('segUrut');
+  if (!w) return;
+  var h = '';
+  URUT.forEach(function (u) {
+    var label = (u[1] === '＋' || u[1] === '−')
+      ? u[1] + ' ' + t(u[2])
+      : u[1] + ' ' + t(u[2]);
+    h += '<button class="' + (urut === u[0] ? 'on' : '') + '" data-urut="' +
+      u[0] + '">' + esc(label) + '</button>';
+  });
+  w.innerHTML = h;
+  w.querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      urut = b.getAttribute('data-urut');
+      tagSaring = ''; tagTerbuka = false;
+      gbrTx();
+    });
+  });
+}
+
+/* 🔗 KUNCI PASANGAN
+   ⚠️ PENTING: `transfer_pair_id` BUKAN nomor grup bersama.
+   Ia MENUNJUK ke id pasangannya — jadi #2997 punya pair=2996 dan sebaliknya.
+   Karena itu kuncinya = id terkecil + id terbesar (urutan tidak penting). */
+function kunciPasangan(x) {
+  if (!x.pasangan) return '';
+  var a = x.id, b = x.pasangan;
+  return (a < b ? a + '-' + b : b + '-' + a);
+}
+
+/** Ambil semua anggota pasangan pada daftar yang sedang tampil.
+ *  Kalau pasangannya ada di bulan lain → kembalikan hanya dirinya (tampil sendiri). */
+function anggotaPasangan(x) {
+  var k = kunciPasangan(x);
+  if (!k) return [x];
+  var arr = TX().filter(function (y) { return kunciPasangan(y) === k; });
+  return arr.length > 1 ? arr : [x];
+}
+
+/** Urut transaksi: TERBARU di atas (tanggal turun, lalu nomor besar dulu). */
+function urutTanggal(a, b) {
+  if (a.tanggal !== b.tanggal) return a.tanggal < b.tanggal ? 1 : -1;
+  return b.id - a.id;
+}
+
+function gbrTx() {
+  var b = B();
+  var wadahChips = document.getElementById('chips');
+  if (!b) { bukaKosong('txDaftar'); return; }
+  if (!wadahChips) return;       /* pengaman — jangan sampai layar error */
+
+  /* pilihan urutan: Tanggal · Tag · Masuk ＋ · Keluar − */
+  gambarSegUrut();
+
+  /* SOURCE FUND — hemat ruang (revisi Bapak 25 Sep 2026):
+     yang tampak hanya SATU baris = fund yang sedang dipilih.
+     Klik baris itu → grid fund terbuka. Pilih fund → grid menutup lagi. */
+  wadahChips.classList.toggle('ada', fundSaring !== '');
+  wadahChips.classList.toggle('terbuka', chipsTerbuka);
+
+  var fokusChip = fundSaring ? FUND().filter(function (f) { return f.nama === fundSaring; })[0] : null;
+  var hc = '<button class="kepala" data-buka="1" title="' +
+    esc(t('Pilih sumber dana')) + '">' +
+    '<span class="nm">' + esc(fokusChip ? fokusChip.ikon + ' ' + fokusChip.nama : t('Semua Fund')) + '</span>' +
+    (fokusChip ? '<span class="pn mono">' + rpRingkas(fokusChip.saldo) + '</span>' : '') +
+    '<span class="ar">' + (chipsTerbuka ? '▴' : '▾') + '</span></button>';
+
+  if (chipsTerbuka) {
+    hc += '<div class="chipgrid" style="--kolom:' + hitungKolom(kolomFund, wadahChips) + '">';
+    hc += '<button class="chip semua' + (fundSaring === '' ? ' on' : '') + '" data-fund="">' +
+      t('Semua Fund') + '</button>';
+    FUND().forEach(function (f) {
+      hc += '<button class="chip' + (fundSaring === f.nama ? ' on' : '') + '" data-fund="' +
+        esc(f.nama) + '" title="' + esc(f.nama + ' — ' + rp2(f.saldo) + ' Rp') + '">' +
+        f.ikon + ' ' + esc(f.nama) + '</button>';
+    });
+    hc += '</div>';
+  }
+  wadahChips.innerHTML = hc;
+
+  /* kotak saldo fund terpilih — 4 kolom sejajar:
+     Saldo awal · Masuk · Keluar · Saldo akhir (permintaan Bapak 25 Sep 2026) */
+  var fokus = fundSaring ? FUND().filter(function (f) { return f.nama === fundSaring; })[0] : null;
+  if (fokus) {
+    document.getElementById('txSaldo').innerHTML =
+      '<div class="saldo" style="margin-bottom:10px"><div class="grid k4">' +
+      '<div class="cell"><div class="k">' + t('Saldo awal') + '</div><div class="v mono">' +
+        rpRingkas(fokus.saldoAwal) + '</div></div>' +
+      '<div class="cell"><div class="k">' + t('Masuk') + '</div><div class="v mono">+' +
+        rpRingkas(fokus.masuk) + '</div></div>' +
+      '<div class="cell"><div class="k">' + t('Keluar') + '</div><div class="v mono">−' +
+        rpRingkas(fokus.keluar) + '</div></div>' +
+      '<div class="cell"><div class="k">' + t('Saldo akhir') + '</div><div class="v mono' +
+        (fokus.saldo < 0 ? ' neg' : '') + '">' + rpRingkas(fokus.saldo) + '</div></div>' +
+      '</div></div>';
+  } else {
+    document.getElementById('txSaldo').innerHTML = '';
+  }
+
+  /* saring */
+  var daftar = TX().filter(function (x) {
+    if (fundSaring && x.fund !== fundSaring) return false;
+    if (urut === 'tag' && tagSaring && x.tag !== tagSaring) return false;
+    if (cariTeks && x.ket.toLowerCase().indexOf(cariTeks) === -1 &&
+        x.tag.toLowerCase().indexOf(cariTeks) === -1 &&
+        x.fund.toLowerCase().indexOf(cariTeks) === -1) return false;
+    return true;
+  });
+
+  /* jumlahkan yang tersaring */
+  var masuk = 0, keluar = 0;
+  daftar.forEach(function (x) { if (x.arah === 'D') masuk += x.jumlah; else keluar += x.jumlah; });
+
+  var h = '', kotak = [];
+  if (daftar.length) {
+    h += '<div class="hint"><b>' + daftar.length + '</b> ' + t('transaksi') + ' · ' +
+      t('Masuk') + ' <b class="mono">+' + rp2(masuk) + '</b> · ' +
+      t('Keluar') + ' <b class="mono">−' + rp2(keluar) + '</b></div>';
+  }
+
+  if (!daftar.length) {
+    h += '<div class="empty">' + t('Tidak ketemu') + '</div>';
+  }
+
+  /* ---------- URUTAN ① TANGGAL (urutan biasa) ---------- */
+  else if (urut === 'tanggal') {
+    var grup = [], petaGrup = {};
+    daftar.forEach(function (x) {
+      if (!petaGrup[x.tanggal]) { petaGrup[x.tanggal] = []; grup.push(x.tanggal); }
+      petaGrup[x.tanggal].push(x);
+    });
+    grup.forEach(function (tanggal) {
+      kotak.push({
+        judul: tglPanjang(tanggal) + (tanggal === hariIniISO() ? ' · ' + t('hari ini') : ''),
+        isi: rowsKelompok(petaGrup[tanggal])
+      });
+    });
+  }
+
+  /* ---------- URUTAN ② TAG (kelompok per tag + total) ---------- */
+  else if (urut === 'tag') {
+    /* daftar pilihan tag — tertutup, hemat ruang */
+    var daftarTag = TAG().filter(function (g) {
+      return daftar.some(function (x) { return x.tag === g.nama; });
+    });
+    h += '<button class="tagsum" data-tagbuka="1">' +
+      '<span class="nm">' + (tagSaring ? ikonTag(tagSaring) + ' ' + esc(t(tagSaring))
+        : '🏷️ ' + t('Semua Tag')) + '</span>' +
+      '<span class="ar">' + (tagTerbuka ? '▴' : '▾') + '</span></button>';
+
+    if (tagTerbuka) {
+      h += '<div class="chipgrid buka" style="--kolom:' +
+        hitungKolom(kolomTag, document.getElementById('txDaftar')) + '">';
+      h += '<button class="chip semua' + (tagSaring === '' ? ' on' : '') +
+        '" data-tag="">' + t('Semua Tag') + '</button>';
+      daftarTag.forEach(function (g) {
+        h += '<button class="chip' + (tagSaring === g.nama ? ' on' : '') +
+          '" data-tag="' + esc(g.nama) + '">' + g.ikon + ' ' + esc(t(g.nama)) + '</button>';
+      });
+      h += '</div>';
+    }
+
+    /* kelompok per tag — besar di atas */
+    var grupTag = [], petaTag = {};
+    daftar.forEach(function (x) {
+      if (!petaTag[x.tag]) { petaTag[x.tag] = []; grupTag.push(x.tag); }
+      petaTag[x.tag].push(x);
+    });
+    grupTag.sort(function (a, c) { return petaTag[c].length - petaTag[a].length; });
+
+    grupTag.forEach(function (namaTag) {
+      var arr = petaTag[namaTag].slice().sort(urutTanggal);
+      var tm = 0, tk = 0;
+      arr.forEach(function (x) { if (x.arah === 'D') tm += x.jumlah; else tk += x.jumlah; });
+      kotak.push({
+        judul: '<b>' + ikonTag(namaTag) + ' ' + esc(t(namaTag)) + ' · ' + arr.length + ' ' + t('transaksi') + '</b> ' +
+          '<span class="mono">' + (tm > 0 ? '+' : '') + rp2(tm) + ' ' + t('Masuk') +
+          ' · ' + (tk > 0 ? '−' : '') + rp2(tk) + ' ' + t('Keluar') + '</span>',
+        isi: rowsKelompok(arr)
+      });
+    });
+  }
+
+  /* ---------- URUTAN ③ MASUK ＋ / ④ KELUAR − ----------
+     Satu daftar lurus (tanpa kelompok), diurut JUMLAH TERBESAR di atas.
+     Tanggal tetap tertera di tiap baris. */
+  else {
+    var mau = (urut === 'masuk') ? 'D' : 'K';
+    var arr2 = daftar.filter(function (x) { return x.arah === mau; })
+      .sort(function (a, c) { return c.jumlah - a.jumlah; });
+    kotak.push({ judul: '', isi: arr2.map(function (x) { return barisTabel(x, false); }).join('') });
+  }
+  if (kotak.length) h += tabelTx(kotak);
+
+  document.getElementById('txDaftar').innerHTML = h;
+  pasangKlik(document.getElementById('txDaftar'));
+
+  /* ketuk satu baris = "panggil data lama" → tombol ✎ ✕ jadi hitam */
+  document.querySelectorAll('#txDaftar tbody tr[data-tx]').forEach(function (tr) {
+    tr.addEventListener('click', function () {
+      var id = Number(tr.getAttribute('data-tx'));
+      barisDipilih = (barisDipilih === id) ? 0 : id;   /* ketuk lagi = lepas */
+      gbrTx();
+    });
+  });
+
+  /* klik kepala pemilih tag → buka/tutup daftar tag */
+  var tglBuka = document.querySelector('#txDaftar .tagsum');
+  if (tglBuka) {
+    tglBuka.addEventListener('click', function () { tagTerbuka = !tagTerbuka; gbrTx(); });
+  }
+  document.querySelectorAll('#txDaftar .chipgrid [data-tag]').forEach(function (c) {
+    c.addEventListener('click', function () {
+      tagSaring = c.getAttribute('data-tag') || '';
+      tagTerbuka = false;
+      gbrTx();
+    });
+  });
+
+  /* klik baris fund terpilih → buka/tutup grid */
+  wadahChips.querySelectorAll('.kepala').forEach(function (c) {
+    c.addEventListener('click', function () {
+      chipsTerbuka = !chipsTerbuka;
+      gbrTx();
+    });
+  });
+  /* pilih fund → grid MENUTUP lagi, barisnya berganti nama fund itu */
+  wadahChips.querySelectorAll('.chipgrid .chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      fundSaring = c.getAttribute('data-fund');
+      chipsTerbuka = false;
+      riwayatLayar = [];
+      gbrTx();
+    });
+  });
+
+  /* tombol ✎ ✕ di kepala ikut menyesuaikan setiap daftar digambar */
+  siapkanTombolBaris();
+}
+
+function bukaKosong(id) {
+  document.getElementById(id).innerHTML =
+    '<div class="err"><b>Belum ada data.</b><br><br>Jalankan di komputer:<br>' +
+    '<code>node tools\\siapkan-data.cjs</code></div>';
+}
+
+
+/* ============================================================
+   9. GAMBAR — PENGATURAN
+   ============================================================ */
+var MENU_SET = [
+  { n: 'Daftar Fund', i: '💰', s: 'kotak uang' },
+  { n: 'Daftar Tag', i: '🏷️', s: 'penentu makna' },
+  { n: 'Pajak & Bunga', i: '🧾', s: 'rate & potongan' },
+  { n: 'Bahasa', i: '🌐', s: 'Indonesia ↔ English' },
+  { n: 'Bulan Baru', i: '📅', s: 'siapkan saldo awal bulan depan' },
+  { n: 'Daftar Istilah', i: '📖', s: 'padanan istilah keuangan' },
+  { n: 'Tentang', i: 'ℹ️', s: 'tentang berkas ini' }
+];
+
+function gbrSet() {
+  var b = B();
+  var h = '';
+
+  /* pemilih bulan */
+  if (BULAN.length > 1) {
+    h += '<div class="sec">' + t('Bulan') + '</div>';
+    BULAN.forEach(function (x, i) {
+      h += '<button class="langrow' + (i === idxBulan ? ' on' : '') + '" data-bulan="' + i + '">' +
+        '<span>' + esc(x.label) + '</span>' +
+        '<span class="chk">' + (x.terkunci ? '🔒' : '') + '</span></button>';
+    });
+  }
+
+  h += '<div class="sec">' + t('Pengaturan') + '</div>';
+  MENU_SET.forEach(function (m) {
+    var kakinya = '';
+    if (m.n === 'Daftar Fund' && b) kakinya = b.fund.length + ' fund';
+    if (m.n === 'Daftar Tag' && b) kakinya = b.tag.length + ' tag';
+    h += '<button class="goto" data-sub="' + esc(m.n) + '"><span class="gi">' + m.i + '</span>' +
+      '<span style="flex:1 1 auto;min-width:0"><span class="gt">' + t(m.n) + '</span>' +
+      '<span class="gs">' + t(m.s) + (kakinya ? ' · ' + kakinya : '') + '</span></span>' +
+      '<span class="garrow">›</span></button>';
+  });
+
+  /* ringkas bulan */
+  if (b) {
+    var r = b.ringkas;
+    h += '<div class="sec">' + t('Ringkasan bulan ini') + '</div>' + kartuRingkas(r);
+  }
+
+  document.getElementById('setIsi').innerHTML = h;
+  pasangKlik(document.getElementById('setIsi'));
+  document.getElementById('setIsi').querySelectorAll('[data-bulan]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      idxBulan = parseInt(el.getAttribute('data-bulan'), 10);
+      fundSaring = FUND_AWAL; tagSaring = ''; tagTerbuka = false; cariTeks = '';
+      var inp = document.getElementById('cari'); if (inp) inp.value = '';
+      gbrSet();
+    });
+  });
+}
+
+/* ============================================================
+   10. GAMBAR — SUB HALAMAN
+   ============================================================ */
+
+/* jumlah kolom kartu.
+   Cara hitung: LEBAR SASARAN per kartu, dibulatkan, maksimum 5.
+   • LEBAR_AMAN = batas paling sempit supaya kartu tidak terlalu sempit.
+   • Nama fund DIPOTONG dengan `…` kalau tidak muat — keputusan Bapak.
+   • 🔴 Angka tidak pernah dipotong (hanya patah di titik ribuan). */
+var LEBAR_SASARAN = 78;   /* sasaran lebar satu kartu */
+/* 🔴 Lebar paling sempit yang MASIH AMAN (25 Sep 2026).
+   Dulu 72 px → kartu terlalu sempit: angka panjang (`22.057.864,95`) turun
+   baris dan nama seperti "Superbank" terpotong di tengah kata ("Superba/nk").
+   Aturan Bapak: **angka jangan sampai salah baca** → 96 px. */
+var LEBAR_AMAN = 96;
+var JARAK_KARTU = 6;
+var KOLOM_MAKS = 5;
+var kolomFund = 'auto';
+var kolomTag = 'auto';
+
+/** Berapa kolom yang benar-benar dipakai.
+ *  ⚠️ Lebar diambil dari wadah grid (CLIENT width) — dihitung TANPA padding
+ *     halaman. Kalau padding ikut dihitung, kolom jadi kelebihan satu dan
+ *     nama fund terpotong (bug nyata 25 Sep).
+ *  🔴 SETIAP halaman WAJIB mengirim wadahnya sendiri (mis. `#dashIsi`,
+ *     `#subIsi`) — semuanya selebar isi `.body` → jumlah kolom PASTI sama.
+ *     (Bug nyata 25 Sep: Dashboard 3 kolom vs Daftar Fund 4 kolom karena
+ *      Dashboard memakai lebar cadangan yang berbeda.) */
+function hitungKolom(pilih, wadahUkur) {
+  var lebar = 0;
+  if (wadahUkur && wadahUkur.clientWidth) lebar = wadahUkur.clientWidth;
+  if (!lebar) {
+    /* cadangan: lebar jendela − padding halaman kiri+kanan.
+       Dipakai kalau wadah sedang disembunyikan (clientWidth = 0). */
+    var jendela = document.documentElement.clientWidth || window.innerWidth || 384;
+    lebar = Math.max(120, jendela - 24);
+  }
+
+  /* paling banyak yang masih AMAN (kata terpanjang tidak terpotong) */
+  var aman = Math.floor((lebar + JARAK_KARTU) / (LEBAR_AMAN + JARAK_KARTU));
+  aman = Math.max(2, Math.min(KOLOM_MAKS, aman));
+
+  /* sasaran enak dibaca, tapi tidak boleh melebihi batas aman */
+  var sasaran = Math.round(lebar / LEBAR_SASARAN);
+  sasaran = Math.max(2, Math.min(KOLOM_MAKS, sasaran));
+
+  var hasil = Math.min(sasaran, aman);
+  if (pilih === 'auto') return hasil;
+  var mau = parseInt(pilih, 10) || hasil;
+  return Math.max(2, Math.min(mau, aman));
+}
+
+function gayaGrid(jenis, wadah) {
+  var pilih = (jenis === 'fund' ? kolomFund : kolomTag);
+  return ' style="--kolom:' + hitungKolom(pilih, wadah) + '"';
+}
+
+/* tombol pengatur jumlah kolom, supaya Bapak bisa mengatur sendiri */
+function tombolKolom(jenis, wadah) {
+  var sekarang = jenis === 'fund' ? kolomFund : kolomTag;
+  var terpakai = hitungKolom(sekarang, wadah);
+  var pilih = [['auto', t('Otomatis') + ' (' + terpakai + ')'], ['3', '3'], ['4', '4'], ['5', '5']];
+  var h = '<div class="seg">';
+  pilih.forEach(function (p) {
+    h += '<button class="' + (sekarang === p[0] ? 'on' : '') + '" data-kolom="' +
+      p[0] + '" data-jenis="' + jenis + '">' + esc(p[1]) + '</button>';
+  });
+  return h + '</div>';
+}
+
+/* ---------- SATU pembuat kartu fund — dipakai Daftar Fund & Dashboard ----------
+   Dibuat 25 Sep 2026 supaya TIDAK ada dua versi penataan/logika (aturan C12/C17).
+   🔴 ANGKA TIDAK DIPOTONG — hanya boleh patah di titik ribuan (pecahAngka).
+   🔴 Lencana 🔒 diblokir / 👥 titipan DITARUH DI DEPAN keterangan supaya tidak
+      ikut terpotong (tanda ini penting bagi Bapak).
+   🔴 Nama fund BOLEH dipotong `…` (2 baris) — nama lengkap ada di tooltip. */
+function kartuFund(f) {
+  var bawah = f.minSaldo !== null && f.minSaldo !== undefined && f.saldo < f.minSaldo;
+  var tanda = [];
+  if (f.diblokir) tanda.push('🔒');
+  if (f.titipan) tanda.push('👥');
+  var ket = t('awal') + ' ' + rpRingkas(f.saldoAwal);
+  if (f.n) ket += ' · ' + f.n + ' tx';
+  if (tanda.length) ket = tanda.join('') + ' · ' + ket;
+  /* tooltip: nama LENGKAP + saldo penuh — supaya nama yang terpotong
+     masih bisa dibaca utuh dengan menekan lama */
+  var tip = f.nama + ' — ' + rp2(f.saldo) + ' Rp' +
+    (tanda.length ? ' (' + (f.diblokir ? 'diblokir ' : '') + (f.titipan ? 'titipan' : '') + ')' : '');
+  return '<div class="item' + (bawah ? ' warn' : '') + '" title="' + esc(tip) + '">' +
+    '<span class="baris"><span class="ic">' + f.ikon + '</span>' +
+      '<span class="nm">' + esc(f.nama) + '</span></span>' +
+    '<span class="val mono' + (f.saldo < 0 ? ' neg' : '') + '">' + pecahAngka(rp2(f.saldo)) + '</span>' +
+    '<span class="sub">' + esc(ket) + '</span>' +
+    '</div>';
+}
+
+/* kisi seluruh fund — jumlah kolom ikut pengaturan Daftar Fund (kolomFund).
+   `wadah` = elemen halaman yang sedang dibangun, supaya lebar ukurnya sama. */
+function kisiFund(wadah) {
+  var h = '<div class="grid4"' + gayaGrid('fund', wadah) + '>';
+  FUND().forEach(function (f) { h += kartuFund(f); });
+  return h + '</div>';
+}
+
+function gbrSub() {
+  var b = B();
+  var h = '';
+
+  if (subNama === 'Daftar Fund') {
+    if (!b) { bukaKosong('subIsi'); return; }
+    var t2 = b.fund.reduce(function (s, f) { return s + f.saldo; }, 0);
+    var kurang = b.fund.filter(function (f) {
+      return f.minSaldo !== null && f.minSaldo !== undefined && f.saldo < f.minSaldo;
+    });
+
+    /* Total di ATAS — info penting harus terlihat tanpa menggeser (aturan C10) */
+    h += '<div class="saldo" style="margin-bottom:8px"><div class="top">' +
+      '<div class="k">' + t('Total semua fund') + ' · ' + b.fund.length + ' fund</div>' +
+      '<div class="v mono">' + rp2(t2) + ' <small>Rp</small></div></div></div>';
+
+    if (kurang.length) {
+      h += '<div class="alert">⚠️ ' + kurang.length + ' fund di bawah ' +
+        t('Saldo minimum').toLowerCase() + '</div>';
+    }
+
+    h += '<div class="hint">' + t('Semua fund terlihat sekaligus — diurutkan sesuai nomor ' +
+      'urut yang Bapak atur di komputer.') + '<br>' +
+      t('Nama panjang dipotong dengan … — tekan lama kartu untuk melihat nama lengkap.') +
+      '</div>';
+    h += tombolKolom('fund', document.getElementById('subIsi'));
+    h += kisiFund(document.getElementById('subIsi'));
+  }
+
+  else if (subNama === 'Daftar Tag') {
+    if (!b) { bukaKosong('subIsi'); return; }
+    var masukT = b.tag.reduce(function (s, g) { return s + (g.masuk || 0); }, 0);
+    var keluarT = b.tag.reduce(function (s, g) { return s + (g.keluar || 0); }, 0);
+    h += '<div class="card" style="margin-bottom:8px"><div class="cbody">' +
+      '<div class="crow"><span class="cl">' + t('Daftar Tag') + ' · ' + b.tag.length + ' tag</span>' +
+      '<b class="mono">' + t('Masuk') + ' +' + rpRingkas(masukT) + ' · ' +
+      t('Keluar') + ' −' + rpRingkas(keluarT) + '</b></div></div></div>';
+    h += '<div class="hint">' + t('Tag = penanda proses. Arah jurnal dan perlakuan di laporan ' +
+      'ditentukan dari tag.') + '</div>';
+
+    /* ---- KISI TAG (tanpa pilihan 3/4/5 — permintaan Bapak 19 Okt 2026) ---- */
+    h += '<div class="grid4"' + gayaGrid('tag', document.getElementById('subIsi')) + '>';
+    b.tag.forEach(function (g) {
+      var arah = g.arah === 'D' ? t('Masuk') + ' ＋' : g.arah === 'K' ? t('Keluar') + ' −' : t('Bebas');
+      var tanda = [];
+      if (g.sistem) tanda.push('🔧');
+      if (g.pajak) tanda.push(t('pajak'));
+      if (g.dikecualikan) tanda.push('✕');
+      var nilai = g.masuk ? '+' + rpRingkas(g.masuk) : g.keluar ? '−' + rpRingkas(g.keluar) : '—';
+      var ket = arah + ' · ' + g.n + ' tx';
+      if (g.dikecualikan) ket += ' · ' + t('Tidak dihitung');
+      h += '<div class="item' + (g.sistem ? ' kunci' : '') + '">' +
+        '<span class="baris"><span class="ic">' + g.ikon + '</span>' +
+          '<span class="nm">' + esc(t(g.nama)) + '</span></span>' +
+        '<span class="val mono">' + pecahAngka(nilai) + '</span>' +
+        '<span class="sub">' + esc(ket) +
+          (tanda.length ? ' · ' + esc(tanda.join(' ')) : '') + '</span>' +
+        '</div>';
+    });
+    h += '</div>';
+    h += '<div class="hint"><b>🔧</b> = tag sistem (tidak bisa dihapus) · <b>✕</b> = ' +
+      t('Tidak dihitung') + ' di ringkasan bulanan (' + t('Transfer · Pinjam · Reimburse · Koreksi · Hutang') + ').<br>' +
+      t('Arah tag: keluar = Kredit · masuk = Debit. Hanya 4 tag yang bebas dua arah: ' +
+        'Transfer · Pinjam · Koreksi · Reimburse.') + '</div>';
+
+    /* ---- BORANG TAMBAH / UBAH TAG (konsep sama dengan keuangan) ---- */
+    var ubah = tagForm && tagForm.mode === 'ubah';
+    h += '<div class="sec">' + (ubah ? '✎ ' + t('Ubah Tag') : '＋ ' + t('Tambah Tag Baru')) + '</div>';
+    if (!BISA_TULIS) {
+      h += '<div class="hint">' + t('Versi HP ini hanya untuk MELIHAT. ' +
+        'Menambah atau mengubah tag dilakukan di halaman cloud (yang bisa mencatat).') + '</div>';
+    }
+    h += '<div class="tl-card">' +
+      '<div class="tf"><span class="tfk">' + t('Nama tag') + '</span>' +
+        '<input type="text" id="tfNama" maxlength="30" value="' + esc(tagForm ? tagForm.nama : '') +
+        '" placeholder="' + esc(t('mis. Sekolah')) + '"></div>' +
+      '<div class="tfl">' + t('Ikon') + '</div>' +
+      '<div class="emj" id="tfEmj">' +
+        EMOJI_TAG.map(function (e) {
+          return '<button data-emj="' + e + '"' +
+            (tagForm && tagForm.ikon === e ? ' class="on"' : '') + '>' + e + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="tf"><span class="tfk">' + t('Jurnal') + '</span>' +
+        '<select id="tfArah">' +
+          '<option value=""' + (!tagForm || !tagForm.arah ? ' selected' : '') + '>— ' + t('Bebas') + ' —</option>' +
+          '<option value="D"' + (tagForm && tagForm.arah === 'D' ? ' selected' : '') + '>' +
+            t('Debit') + ' (' + t('masuk') + ')</option>' +
+          '<option value="K"' + (tagForm && tagForm.arah === 'K' ? ' selected' : '') + '>' +
+            t('Kredit') + ' (' + t('keluar') + ')</option>' +
+        '</select></div>' +
+      '<label class="tfcek"><input type="checkbox" id="tfPajak"' +
+        (tagForm && tagForm.pajak ? ' checked' : '') + '> 🧾 ' + t('Kena pajak otomatis') + '</label>' +
+      '<label class="tfcek"><input type="checkbox" id="tfBelanja"' +
+        (tagForm && tagForm.belanja ? ' checked' : '') + '> 🛒 ' + t('Muncul di Belanja') + '</label>' +
+      '<button class="btn-utama" id="tfSimpan" style="width:100%"' +
+        (BISA_TULIS ? '' : ' disabled') + '>' +
+        (ubah ? t('Simpan perubahan') : t('Tambah')) + '</button>' +
+      (ubah ? '<button class="btn-kecil" id="tfBatal" style="width:100%;margin-top:6px">' +
+        t('Batal') + '</button>' : '') +
+      '</div>';
+
+    /* ---- DAFTAR TAG (ubah / hapus) ---- */
+    h += '<div class="sec">' + t('Ubah / hapus tag') + '</div>';
+    h += '<div class="tl-card">';
+    b.tag.forEach(function (g) {
+      var ar = g.arah === 'D' ? '＋ ' + t('Debit') : g.arah === 'K' ? '− ' + t('Kredit') : t('Bebas');
+      h += '<div class="trow">' +
+        '<span class="ic">' + g.ikon + '</span>' +
+        '<span class="nm">' + esc(t(g.nama)) + '</span>' +
+        '<span class="ar">' + esc(ar) + (g.sistem ? ' · 🔧' : '') + '</span>' +
+        (g.sistem
+          ? '<span class="ar">' + t('Sistem') + '</span>'
+          : (BISA_TULIS
+              ? '<button class="btn-kecil" data-tagubah="' + g.id + '">✎</button>' +
+                '<button class="btn-kecil" data-taghapus="' + g.id + '">✕</button>'
+              : '')) +
+        '</div>';
+    });
+    h += '</div>';
+  }
+
+  else if (subNama === 'Pajak & Bunga') {
+    h += '<div class="dl">' +
+      '<div class="r"><span class="k">🏦 Deposito</span><span class="v"><b>7,5% p.a</b></span></div>' +
+      '<div class="r"><span class="k">🐷 Tabungan</span><span class="v"><b>5,0% p.a</b></span></div>' +
+      '<div class="r"><span class="k">🧾 Pajak</span><span class="v"><b>20%</b> ' + t('dari') + ' ' + t('Bunga').toLowerCase() + '</span></div>' +
+      '</div>';
+    h += '<div class="sec">' + t('Contoh hitungan') + '</div>' +
+      '<div class="card"><div class="cbody">' +
+      '<div class="crow"><span class="cl">Pokok</span><b class="mono">100.000.000</b></div>' +
+      '<div class="crow"><span class="cl">Rate</span><b class="mono">7,5% p.a</b></div>' +
+      '<div class="crow"><span class="cl">Hari</span><b class="mono">31</b></div>' +
+      '<div class="crow"><span class="cl">' + t('Bunga') + ' 🌸</span><b class="mono">+636.986,30</b></div>' +
+      '<div class="crow"><span class="cl">' + t('Pajak') + ' 20%</span><b class="mono">−127.397,26</b></div>' +
+      '<div class="crow"><span class="cl">' + t('Bunga neto') + '</span><b class="mono">+509.589,04</b></div>' +
+      '</div></div>';
+    h += '<div class="sec">Rumus &amp; aturan</div>' +
+      '<div class="hint">Rumus: <b>' + t('Bunga') + ' = pokok × rate ÷ 100 × hari ÷ 365</b><br>' +
+      'Dihitung dalam <b>sen</b> (bilangan bulat) supaya tidak ada selisih pembulatan.<br>' +
+      'Rate <b>wajib diisi</b> — sistem menolak rate kosong (cegah bug 30 Agu).<br>' +
+      'Tabungan <b>5%</b> dan Deposito <b>7,5%</b> <b>berbeda</b> — jangan tertukar.</div>';
+  }
+
+  else if (subNama === 'Bahasa') {
+    h += '<button class="langrow' + (LANG === 'id' ? ' on' : '') + '" data-lang="id">' +
+      '<span>🇮🇩 Bahasa Indonesia</span><span class="chk">' + (LANG === 'id' ? '✓' : '') + '</span></button>' +
+      '<button class="langrow' + (LANG === 'en' ? ' on' : '') + '" data-lang="en">' +
+      '<span>🇬🇧 English</span><span class="chk">' + (LANG === 'en' ? '✓' : '') + '</span></button>';
+    h += '<div class="hint">' + t('Nama fund, nama tag, dan angka TIDAK diterjemahkan — ' +
+      'hanya tulisan halaman. Ini supaya laporan tetap sama walau bahasanya berganti.') + '</div>';
+  }
+
+  else if (subNama === 'Daftar Istilah') {
+    var KELOMPOK = [
+      ['Dasar', ['Debit','Kredit','Jurnal','Saldo','Saldo awal','Saldo akhir','Transaksi','Fund','Tag']],
+      ['Bulanan', ['Ringkasan','Masuk','Keluar','Selisih','Dikecualikan','Terkunci']],
+      ['Bunga', ['Bunga','Pajak','Pokok','Rate','Neto','Bunga neto']],
+      ['Pindah uang', ['Transfer','Pinjam','Hutang','Reimburse','Koreksi']],
+      ['Pendapatan', ['Pendapatan','Bonus','Hilang','Biaya']],
+      ['Simpanan', ['Deposito','Tabungan','Titipan','Diblokir','Saldo minimum']]
+    ];
+    var PADANAN = {
+      'Debit':'Debit','Kredit':'Credit','Jurnal':'Journal','Saldo':'Balance',
+      'Saldo awal':'Opening balance','Saldo akhir':'Closing balance','Transaksi':'Transaction',
+      'Fund':'Fund','Tag':'Tag','Ringkasan':'Summary','Masuk':'In','Keluar':'Out',
+      'Selisih':'Net','Dikecualikan':'Excluded','Terkunci':'Locked','Bunga':'Interest',
+      'Pajak':'Tax','Pokok':'Principal','Rate':'Rate','Neto':'Net','Bunga neto':'Net interest',
+      'Transfer':'Transfer','Pinjam':'Lend','Hutang':'Debt','Reimburse':'Reimburse',
+      'Koreksi':'Correction','Pendapatan':'Income','Bonus':'Bonus','Hilang':'Lost',
+      'Biaya':'Expense','Deposito':'Deposit','Tabungan':'Savings','Titipan':'Held for others',
+      'Diblokir':'Blocked','Saldo minimum':'Minimum balance'
+    };
+    KELOMPOK.forEach(function (g) {
+      h += '<div class="grp"><div class="gh">' + t(g[0]) + '</div>';
+      g[1].forEach(function (k) {
+        h += '<div class="ist"><span class="id">' + esc(k) + '</span>' +
+          '<span class="en">' + esc(PADANAN[k] || '—') + '</span></div>';
+      });
+      h += '</div>';
+    });
+  }
+
+  else if (subNama === 'Bulan Baru') {
+    var terakhir = BULAN.length ? BULAN[0].kunci : '';
+    var tujuan = terakhir ? bulanBerikut(terakhir) : '';
+    h += '<div class="dl">' +
+      '<div class="r"><span class="k">' + t('Bulan terakhir') + '</span><span class="v">' +
+        esc(terakhir ? namaBulanKunci(terakhir) : '—') + '</span></div>' +
+      '<div class="r"><span class="k">' + t('Bulan berikutnya') + '</span><span class="v">' +
+        esc(tujuan ? namaBulanKunci(tujuan) : '—') + '</span></div>' +
+      '</div>';
+    h += '<div class="sec">' + t('Cara kerja') + '</div>' +
+      '<div class="hint">' + t('Saldo awal bulan baru diambil dari saldo akhir bulan terakhir, lalu bulan lama dikunci supaya tidak berubah lagi.') +
+      '<br><br>' + t('Lakukan ini sekali setiap awal bulan, sebelum mencatat transaksi pertama.') + '</div>';
+    h += '<div class="tl-card"><button class="btn-utama" id="btnBukaBulan" style="width:100%">' +
+      t('Buka bulan baru') + '</button></div>';
+  }
+  else if (subNama === 'Tentang') {
+    var meta = (DATA && DATA.meta) || {};
+    h += '<div class="dl">' +
+      '<div class="r"><span class="k">Versi</span><span class="v">Cloud (PC + HP)</span></div>' +
+      '<div class="r"><span class="k">' + t('Saldo') + '</span><span class="v">' + t('Versi HP — dibuat') + ' ' +
+        esc(meta.dibuat || '—') + '</span></div>' +
+      '<div class="r"><span class="k">Sumber</span><span class="v">' + esc(meta.sumber || '—') + '</span></div>' +
+      '<div class="r"><span class="k">Bulan</span><span class="v">' + BULAN.length + ' bulan</span></div>' +
+      '</div>';
+    h += '<div class="sec">' + t('Informasi') + '</div>' +
+      '<div class="hint">Berkas ini <b>hanya tampilan</b> — angkanya diambil dari server setiap kali dibuka. ' +
+      'Tidak ada data keuangan di dalam berkas ini.<br><br>' +
+      'Yang dicatat di sini <b>langsung tersimpan di server</b>, jadi bisa dibuka dari komputer maupun HP ' +
+      'dan angkanya selalu sama.<br><br>' +
+      t('Angka memakai aturan yang sama dengan') + ' <code>core/saldo.ts</code> — ' +
+      'batas bulan wajib awal dan akhir, dan 5 tag dikecualikan.<br><br>' +
+      '<b>' + t('Simpan ke layar utama') + ':</b> di Chrome tekan menu ⋮ → ' +
+      '“Tambahkan ke layar utama”.</div>';
+    h += '<div class="sec">' + t('Tampilan') + '</div>' +
+      '<div class="seg" id="segTema"><button class="' + (document.documentElement.classList.contains('dark') ? '' : 'on') + '" data-tema="terang">☀️ ' + t('Terang') + '</button>' +
+      '<button class="' + (document.documentElement.classList.contains('dark') ? 'on' : '') + '" data-tema="gelap">🌙 ' + t('Gelap') + '</button></div>';
+  }
+
+  var wadahSub = document.getElementById('subIsi');
+  if (!wadahSub) return;          /* pengaman — jangan sampai layar error */
+  wadahSub.innerHTML = h;
+  pasangKlik(wadahSub);
+  wadahSub.querySelectorAll('[data-lang]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      LANG = el.getAttribute('data-lang');
+      try { localStorage.setItem('uangku-lang', LANG); } catch (e) { /* diam */ }
+      gambarUlang();
+    });
+  });
+  wadahSub.querySelectorAll('[data-tema]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var gelap = el.getAttribute('data-tema') === 'gelap';
+      document.documentElement.classList.toggle('dark', gelap);
+      try { localStorage.setItem('uangku-tema', gelap ? 'gelap' : 'terang'); } catch (e) { /* diam */ }
+      gbrSub();
+    });
+  });
+  document.getElementById('subIsi').querySelectorAll('[data-kolom]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var v = el.getAttribute('data-kolom');
+      if (el.getAttribute('data-jenis') === 'fund') kolomFund = v; else kolomTag = v;
+      gbrSub();
+    });
+  });
+
+  /* ---- borang tag: pilih ikon, simpan, batal, ubah, hapus ---- */
+  wadahSub.querySelectorAll('[data-emj]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      if (!tagForm) tagForm = { mode: 'tambah', nama: '', ikon: '🏷️', arah: '', pajak: false, belanja: false };
+      tagForm.ikon = el.getAttribute('data-emj');
+      wadahSub.querySelectorAll('[data-emj]').forEach(function (x) { x.classList.remove('on'); });
+      el.classList.add('on');
+    });
+  });
+  var tfSimpan = document.getElementById('tfSimpan');
+  if (tfSimpan) tfSimpan.addEventListener('click', simpanTag);
+  var tfBatal = document.getElementById('tfBatal');
+  if (tfBatal) tfBatal.addEventListener('click', function () { tagForm = null; gbrSub(); });
+  wadahSub.querySelectorAll('[data-tagubah]').forEach(function (el) {
+    el.addEventListener('click', function () { mulaiUbahTag(Number(el.getAttribute('data-tagubah'))); });
+  });
+  wadahSub.querySelectorAll('[data-taghapus]').forEach(function (el) {
+    el.addEventListener('click', function () { hapusTag(Number(el.getAttribute('data-taghapus'))); });
+  });
+}
+
+/* ============================================================
+   TAG — TAMBAH · UBAH · HAPUS (Pengaturan → Daftar Tag)
+   Konsep sama dengan sistem lama `keuangan` Settings → TagsTab.
+   🔴 Setiap tulis masuk audit_log di server (aturan C6 rollback).
+   ============================================================ */
+
+/** Buka borang dalam mode UBAH, isi dengan data tag yang dipilih. */
+function mulaiUbahTag(id) {
+  var g = TAG().filter(function (x) { return x.id === id; })[0];
+  if (!g) return;
+  if (g.sistem) { pesan(t('Tag sistem tidak bisa diubah.')); return; }
+  tagForm = {
+    mode: 'ubah', id: g.id, nama: g.nama, ikon: g.ikon,
+    arah: (g.arah === 'D' || g.arah === 'K') ? g.arah : '',
+    pajak: !!g.pajak, belanja: !!g.belanja
+  };
+  gbrSub();
+  var el = document.getElementById('tfNama');
+  if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); }
+}
+
+/** Simpan tag (tambah atau ubah) ke server. */
+function simpanTag() {
+  if (!BISA_TULIS) { pesan(t('Versi HP ini hanya untuk MELIHAT.')); return; }
+  var nama = (document.getElementById('tfNama').value || '').trim();
+  var arah = document.getElementById('tfArah').value;
+  var pajak = document.getElementById('tfPajak').checked;
+  var belanja = document.getElementById('tfBelanja').checked;
+  var ikon = (tagForm && tagForm.ikon) || '🏷️';
+
+  if (!nama) { pesan(t('Nama tag belum diisi.')); return; }
+  if (nama.length > 30) { pesan(t('Nama tag paling banyak 30 huruf.')); return; }
+
+  var ubah = tagForm && tagForm.mode === 'ubah';
+  var tombol = document.getElementById('tfSimpan');
+  if (tombol) { tombol.disabled = true; tombol.textContent = t('Menyimpan…'); }
+
+  var isi = { nama: nama, ikon: ikon, arah: arah || null, pajak: pajak, belanja: belanja };
+  if (ubah) isi.id = tagForm.id;
+
+  panggilServer(ubah ? 'ubahTag' : 'tambahTag', isi).then(function () {
+    tagForm = null;
+    return muatDariServer();
+  }).then(function () {
+    gbrSub();
+    pesan(ubah ? t('Tag sudah diubah.') : t('Tag baru sudah ditambahkan.'));
+  }).catch(function (e) {
+    if (tombol) { tombol.disabled = false; tombol.textContent = ubah ? t('Simpan perubahan') : t('Tambah'); }
+    pesan(e.message);
+  });
+}
+
+/** Hapus tag (soft delete). Ditolak server kalau masih dipakai transaksi. */
+function hapusTag(id) {
+  if (!BISA_TULIS) { pesan(t('Versi HP ini hanya untuk MELIHAT.')); return; }
+  var g = TAG().filter(function (x) { return x.id === id; })[0];
+  if (!g) return;
+  if (g.sistem) { pesan(t('Tag sistem tidak bisa dihapus.')); return; }
+  if (!confirm(t('Hapus tag') + ' "' + g.nama + '"?' + '\n\n' +
+      t('Tag yang masih dipakai transaksi tidak bisa dihapus.'))) return;
+
+  panggilServer('hapusTag', { id: id }).then(function () {
+    if (tagForm && tagForm.id === id) tagForm = null;
+    return muatDariServer();
+  }).then(function () {
+    gbrSub();
+    pesan(t('Tag sudah dihapus.'));
+  }).catch(function (e) { pesan(e.message); });
+}
+/* ============================================================
+   11. GAMBAR — PUSAT
+   ============================================================ */
+/* gambar ulang SELURUH layar + kepala + tab bawah (dipakai setelah ganti bahasa) */
+function gambarUlang() {
+  document.getElementById('tbDash').textContent = t('Dashboard');
+  document.getElementById('tbTx').textContent = t('Transaksi');
+  document.getElementById('tbSet').textContent = t('Pengaturan');
+
+  document.getElementById('btnRiwayat').textContent = t('Riwayat');
+  document.getElementById('btnEdit').title = t('Ubah transaksi');
+  document.getElementById('btnHapus').title = t('Hapus transaksi');
+  siapkanTombolBaris();
+  document.getElementById('cari').placeholder = t('Cari keterangan…');
+  gambarSegUrut();
+  document.getElementById('title').textContent =
+    (layar === 'sub' ? t(subNama) : JUDUL[layar]()) + ' · ' + (B() ? B().labelSingkat : '');
+  gambar();
+}
+
+function gambar() {
+  if (layar === 'dash') gbrDash();
+  else if (layar === 'tx') gbrTx();
+  else if (layar === 'input') gbrInput();
+  else if (layar === 'set') gbrSet();
+  else if (layar === 'sub') gbrSub();
+  else if (layar === 'riwayat') gbrRiwayat();
+}
+
+/* ============================================================
+   12. KLIK
+   ============================================================ */
+function pasangKlik(wadah) {
+  wadah.querySelectorAll('[data-ke]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var k = el.getAttribute('data-ke');
+      if (k === 'tx') { ke('tx'); }
+      else if (k === 'fund') { ke('sub', 'Daftar Fund'); }
+      else ke(k);
+    });
+  });
+  wadah.querySelectorAll('[data-sub]').forEach(function (el) {
+    el.addEventListener('click', function () { ke('sub', el.getAttribute('data-sub')); });
+  });
+  wadah.querySelectorAll('[data-fold]').forEach(function (el) {
+    el.addEventListener('click', function () { el.parentElement.classList.toggle('open'); });
+  });
+}
+
+document.querySelectorAll('.tabs button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    riwayatLayar = [];
+    tampil(b.getAttribute('data-tab'));
+  });
+});
+document.getElementById('btnBack').addEventListener('click', kembali);
+document.getElementById('btnRiwayat').addEventListener('click', function () { ke('riwayat'); });
+
+/* Tombol "Buka bulan baru" ada di DUA tempat (pita Dashboard & Pengaturan)
+   dan keduanya baru dibuat saat layarnya digambar. Jadi dipasang lewat satu
+   pendengar klik di seluruh halaman — lebih andal daripada memasang satu-satu
+   (bug nyata: 'Cannot read properties of null'). */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('#pitaBuka, #btnBukaBulan') : null;
+  if (b) bukaBulanBaru();
+});
+document.getElementById('btnAdd').addEventListener('click', function () {
+  formTes = null;          /* ＋ = transaksi BARU, bukan lanjutan yang diubah */
+  barisDipilih = 0;
+  segarkanHutang();
+  ke('input');
+});
+document.getElementById('cari').addEventListener('input', function (e) {
+  cariTeks = e.target.value.trim().toLowerCase();
+  gbrTx();
+});
+
+/* ============================================================
+   13. MULAI
+   ============================================================ */
+try {
+  if (localStorage.getItem('uangku-tema') === 'gelap') document.documentElement.classList.add('dark');
+} catch (e) { /* diam */ }
+
+/* pemilih bulan cepat — geser ke kiri/kanan di kepala */
+var sentuhX = null;
+document.querySelector('.head').addEventListener('touchstart', function (e) {
+  sentuhX = e.touches[0].clientX;
+}, { passive: true });
+document.querySelector('.head').addEventListener('touchend', function (e) {
+  if (sentuhX === null || BULAN.length < 2) return;
+  var d = e.changedTouches[0].clientX - sentuhX;
+  sentuhX = null;
+  if (Math.abs(d) < 60) return;
+  var n = d < 0 ? idxBulan + 1 : idxBulan - 1;
+  if (n < 0 || n >= BULAN.length) return;
+  idxBulan = n; fundSaring = FUND_AWAL; tagSaring = ''; tagTerbuka = false; cariTeks = '';
+  tampil(layar);
+});
+
+/* Lebar kolom baris jurnal — menyesuaikan lebar layar supaya tetap 1 baris.
+   Dipanggil saat menggambar form & saat layar berubah ukuran. */
+function aturLebarBaris() {
+  var akar = document.getElementById('inputIsi');
+  if (!akar) return;
+  /* ukur lebar baris yang SEBENARNYA (bukan menebak dari lebar jendela) */
+  var kartu = akar.querySelector('.tl-card');
+  var lebar = kartu ? kartu.clientWidth - 20 : akar.clientWidth - 20;
+  if (lebar < 120) lebar = 120;
+
+  /* 🔴 ARAHAN BAPAK 19 Okt 2026: *"space nilai di kecilkan sampai 100.000.000,99
+     karena saya mau space sumber dan tag lebih lebar.. sisanya dibagi 3.. untuk
+     sumber tag dan debit / kredit"*
+     → HARGA DIKUNCI (cukup untuk 100.000.000,99), sisanya dibagi 2 untuk
+       sumber & tag. D/K cukup sekecil yang perlu (isinya 1 kata). */
+
+  /* lebar tetap (px) — diukur dari isi sebenarnya */
+  var W_HARGA = 90;    /* "100.000.000,99" pada font 11px tebal */
+  var W_HAPUS = 26;
+  var W_DK    = 46;    /* "Kredit" / "Debit" */
+  var MIN_FUND = 34;   /* batas paling sempit supaya panah pulldown tetap terlihat */
+  var MIN_TAG  = 40;
+
+  var JARAK = 4;
+  var sempit = lebar < 340;
+  if (sempit) { JARAK = 3; W_DK = 30; W_HAPUS = 22; W_HARGA = 78; }
+
+  var sisa = lebar - JARAK * 4 - W_HARGA - W_HAPUS - W_DK;
+
+  /* layar sempit → kecilkan harga dulu supaya sumber & tag tetap dapat ruang
+     (harga tetap cukup untuk 100.000.000,99 karena hurufnya ikut mengecil) */
+  if (sisa < MIN_FUND + MIN_TAG) {
+    var kurang = (MIN_FUND + MIN_TAG) - sisa;
+    W_HARGA = Math.max(64, W_HARGA - kurang);
+    sisa = lebar - JARAK * 4 - W_HARGA - W_HAPUS - W_DK;
+  }
+  if (sisa < 0) sisa = 0;
+
+  /* sisa dibagi 2 → sumber & tag sama lebar */
+  var w1 = Math.floor(sisa / 2);
+  var w2 = sisa - w1;
+
+  /* 🔴 19 Okt 2026 (koreksi Bapak): di PC sumber & tag jadi TERLALU LEBAR
+     (266 px) sehingga baris terlihat kosong. Dibatasi: cukup untuk nama
+     terpanjang + panah pulldown.
+     🔴 SELURUH sisa ruang diberikan ke HARGA — kalau tidak, baris menyisakan
+     ruang kosong 158 px di layar 960 px (bug nyata 19 Okt 2026). */
+  var W_MAKS = 150;   /* batas lebar sumber & tag */
+  if (w1 > W_MAKS) { w1 = W_MAKS; }
+  if (w2 > W_MAKS) { w2 = W_MAKS; }
+  var sisaHarga = sisa - w1 - w2;
+  if (sisaHarga > 0) { W_HARGA += sisaHarga; }
+
+  /* jangan pernah melebihi lebar baris (dulu bisa meluber 2 px di layar 360) */
+  var total = w1 + w2 + W_DK + W_HARGA + W_HAPUS + JARAK * 4;
+  if (total > lebar) { w2 -= (total - lebar); if (w2 < 24) w2 = 24; }
+  akar.classList.toggle('tl-sempit', sempit);
+
+  /* layar sangat sempit → huruf dikecilkan supaya tetap 1 baris */
+  akar.style.setProperty('--fs', (lebar < 230 ? 9 : 11) + 'px');
+  akar.style.setProperty('--w5', W_HAPUS + 'px');
+  akar.style.setProperty('--w1', w1 + 'px');
+  akar.style.setProperty('--w2', w2 + 'px');
+  akar.style.setProperty('--w3', W_DK + 'px');
+  akar.style.setProperty('--w4', W_HARGA + 'px');
+}
+
+/* Hitung ulang jumlah kolom saat layar diputar / ukuran berubah,
+   supaya nama fund tetap utuh (tidak terpotong). */
+var tundaUbah = null;
+window.addEventListener('resize', function () {
+  if (tundaUbah) clearTimeout(tundaUbah);
+  tundaUbah = setTimeout(function () {
+    tundaUbah = null;
+    if (layar === 'input') {
+      aturLebarBaris();
+    } else if (layar === 'tx') {
+      gbrTx();
+    } else if (layar === 'dash') {
+      /* 🔴 Dashboard WAJIB digambar ulang — kalau tidak, jumlah kolom kartu fund
+         tetap memakai lebar layar SEBELUMNYA (bug nyata 13 Okt 2026: kartu jadi
+         5 kolom @ 50 px sehingga angka saldo patah 2 baris). */
+      gbrDash();
+    } else if (layar === 'sub' && (subNama === 'Daftar Fund' || subNama === 'Daftar Tag') &&
+        document.getElementById('subIsi')) {
+      gbrSub();
+    }
+  }, 180);
+});
+
+/* ============================================================
+   CATAT (TES) — transaksi multi-jurnal, disimpan di browser ini saja
+   Data tes ikut tampil di Transaksi & fund. Bisa dibatalkan satu-satu.
+   Tidak masuk uangku.db — hanya untuk tes (lihat K29).
+   ============================================================ */
+var TES_KEY = 'uangku-tes-v1';
+var BULAN_ASLI = null;
+var formTes = null;
+var KMAX_TES = 6;
+/* 🔴 ARAH TAG — DIPELAJARI DARI SISTEM LAMA `c:\data\keuangan` (19 Okt 2026).
+   Aturan Bapak: *"rumah > keluar, bunga > masuk, bonus > masuk, hilang > keluar,
+   transfer > bebas, hutang > keluar. keluar > kredit dan masuk > debit .. sudah pasti"*
+
+   Bukti data nyata `keuangan.db` (1.926 tx) — arah yang BENAR-BENAR dipakai:
+     Rumah      D=0   K=99    → SATU arah (keluar)
+     Pribadi    D=0   K=155   → SATU arah (keluar)
+     Pet        D=0   K=35    → SATU arah (keluar)
+     Mobil      D=0   K=2     → SATU arah (keluar)
+     Bunga      D=189 K=0     → SATU arah (masuk)
+     Bonus      D=140 K=0     → SATU arah (masuk)
+     Pendapatan D=16  K=0     → SATU arah (masuk)
+     Pajak      D=0   K=46    → SATU arah (keluar)
+     Hilang     D=0   K=2     → SATU arah (keluar)
+     Hutang     D=0   K=3     → SATU arah (keluar)
+     biaya      D=0   K=10    → SATU arah (keluar)
+     Tabungan   D=0   K=36    → SATU arah (keluar)
+     ─────────────────────────────────────────────────────────────
+     Transfer   D=362 K=323   → DUA arah (bebas)
+     Pinjam     D=4   K=5     → DUA arah (bebas)
+     Koreksi    D=6   K=1     → DUA arah (bebas)
+     Reimburse  D=3   K=1     → DUA arah (bebas)
+
+   → Jadi HANYA 4 tag ini yang BEBAS. Semua tag lain DIKUNCI ke arahnya:
+     keluar = Kredit · masuk = Debit. */
+var TAG_BEBAS = ['Transfer', 'Pinjam', 'Koreksi', 'Reimburse'];
+
+/* Keadaan borang tag di Pengaturan → Daftar Tag.
+   null = borang kosong (mode TAMBAH). Diisi = mode UBAH. */
+var tagForm = null;
+
+/* 🔴 Boleh menulis tag atau tidak.
+   `uangku.html` = versi HP MANDIRI → BACA SAJA (aturan C18), jadi false.
+   `tools/bangun-cloud.cjs` menggantinya menjadi true untuk halaman cloud
+   (di sana ada `panggilServer`). Jangan diubah manual. */
+var BISA_TULIS = true;
+
+/* Pilihan ikon tag — sama dengan daftar di sistem lama
+   (`c:\data\keuangan\src\components\Settings.tsx` EMOJI_LIST). */
+var EMOJI_TAG = [
+  '🏠', '👤', '👧', '🚗', '🚕', '🌸', '💵', '🔄', '🧾', '🛒',
+  '💰', '⚡', '📦', '🐾', '🐱', '🐕', '🎯', '📱', '💻', '🎮',
+  '✈️', '🏖️', '🎓', '💊', '🏥', '🍽️', '☕', '🍺', '🎵', '📚',
+  '🎁', '💳', '🏦', '📈', '📉', '🔧', '✂️', '🧹', '🏋️', '🎬'
+];
+
+/* Tag bawaan form: tag PERTAMA yang arahnya terkunci (bukan tag dua arah).
+   Kalau tidak ada, baru pakai 'Transfer'. */
+function tagBawaan(bln) {
+  if (!bln || !bln.tag || !bln.tag.length) return 'Transfer';
+  var tetap = bln.tag.filter(function (g) {
+    return TAG_BEBAS.indexOf(g.nama) === -1;
+  });
+  return tetap.length ? tetap[0].nama : 'Transfer';
+}
+function numTes(s) { var n = parseFloat(String(s).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+function bacaTes() { try { return JSON.parse(localStorage.getItem(TES_KEY) || '[]'); } catch (e) { return []; } }
+function simpanTesKeMemori(arr) { localStorage.setItem(TES_KEY, JSON.stringify(arr)); }
+function bulanDariTgl(tgl) {
+  for (var i = 0; i < BULAN.length; i++) if (tgl >= BULAN[i].awal && tgl <= BULAN[i].akhir) return BULAN[i];
+  return null;
+}
+/* Arah yang DIKUNCI tag (tombol mati). Tag bebas → null (boleh diklik).
+   🔴 BEBAS kalau: ① termasuk 4 tag bawaan bebas, ATAU ② tag itu sendiri
+      tidak punya arah tetap (`journal_type` kosong) — mis. tag BARU yang
+      dibuat dengan pilihan "— Bebas —" di Pengaturan › Daftar Tag.
+      Tanpa ②, tag baru langsung terkunci Kredit padahal Bapak memilih Bebas. */
+function arahTetapTag(nama) {
+  if (TAG_BEBAS.indexOf(nama) !== -1) return null;
+  var tg = (B() ? B().tag : []).filter(function (x) { return x.nama === nama; })[0];
+  if (!tg) return 'K';
+  return (tg.arah === 'D' || tg.arah === 'K') ? tg.arah : null;
+}
+
+/* Arah BAWAAN tag (dipakai saat Bapak memilih tag).
+   Tag terkunci → arahnya sendiri. Tag bebas → arah bawaan dari server
+   (`journal_type`), kalau tidak ada → 'K'. */
+function arahBawaanTag(nama) {
+  var kunci = arahTetapTag(nama);
+  if (kunci) return kunci;
+  var tg = (B() ? B().tag : []).filter(function (x) { return x.nama === nama; })[0];
+  return (tg && (tg.arah === 'D' || tg.arah === 'K')) ? tg.arah : 'K';
+}
+
+/* tidak dipakai lagi — data datang utuh dari server */
+function terapkanTes() {
+  if (true) return;
+  if (!BULAN_ASLI) BULAN_ASLI = JSON.parse(JSON.stringify(BULAN));
+  BULAN = JSON.parse(JSON.stringify(BULAN_ASLI));
+  bacaTes().forEach(function (e) {
+    var bln = bulanDariTgl(e.tgl);
+    if (!bln) return;
+    e.baris.forEach(function (b, i) {
+      var n = numTes(b.jml);
+      var f = bln.fund.filter(function (x) { return x.nama === b.fund; })[0];
+      if (!(n > 0) || !f) return;
+      bln.tx.push({ id: e.id * 10 + i, tanggal: e.tgl, ket: '[TES] ' + e.ket, jumlah: n, arah: b.arah,
+        tag: b.tag, fund: b.fund, fid: f.id, pasangan: 0, pajak: false, catatan: 'tes' });
+      if (b.arah === 'D') { f.masuk += n; f.saldo += n; } else { f.keluar += n; f.saldo -= n; }
+      f.masuk = Math.round(f.masuk * 100) / 100;
+      f.keluar = Math.round(f.keluar * 100) / 100;
+      f.saldo = Math.round(f.saldo * 100) / 100;
+      f.n += 1;
+    });
+    bln.tx.sort(urutTanggal);
+  });
+}
+
+function gbrInput() {
+  var wadah = document.getElementById('inputIsi');
+  var bln = B();
+  if (!bln) { wadah.innerHTML = ''; return; }
+  if (!formTes) formTes = { tgl: hariIniISO(), ket: '', baris: [
+    { fund: bln.fund[0] ? bln.fund[0].nama : '', tag: tagBawaan(bln), arah: 'K', jml: '' },
+    { fund: bln.fund[0] ? bln.fund[0].nama : '', tag: tagBawaan(bln), arah: 'K', jml: '' } ] };
+  if (saldoForm.form !== formTes || saldoForm.bulan !== bln.kunci)
+    saldoForm = { status: 'memuat', data: null, form: formTes, bulan: bln.kunci };
+  /* nilai option = nama LENGKAP (dipakai saat menyimpan), tulisan = singkatan 3 huruf */
+  /* 🔴 19 Okt 2026: nama ditulis PENUH (bukan SPB/RMH) — Bapak lupa arti
+     singkatannya. Nama kepanjangan dipotong "…" oleh CSS, nama penuh tetap
+     terbaca saat daftar dibuka. */
+  var pilihFund = function (sel) {
+    return bln.fund.map(function (f) {
+      return '<option value="' + esc(f.nama) + '"' + (f.nama === sel ? ' selected' : '') + '>' +
+        esc(f.nama) + '</option>';
+    }).join('');
+  };
+  var pilihTag = function (sel) {
+    return bln.tag.map(function (g) {
+      return '<option value="' + esc(g.nama) + '"' + (g.nama === sel ? ' selected' : '') + '>' + g.ikon + esc(g.nama) + '</option>';
+    }).join('');
+  };
+  selaraskanPajak();
+  var baris = formTes.baris.map(function (b, i) {
+    var tetap = arahTetapTag(b.tag);
+    var arah = tetap || b.arah;
+    /* 🔴 SATU BARIS (permintaan Bapak 13 Okt 2026):
+       fund · tag · D/K · harga · ✕ — supaya hemat ruang & enak diisi.
+       Nama fund disingkat 3 huruf; nama LENGKAP ada di daftar & tooltip. */
+    return '<div class="tl-row">' +
+      '<select class="tl-fund" data-i="' + i + '" data-k="fund" title="' + esc(b.fund) + '">' + pilihFund(b.fund) + '</select>' +
+      '<select class="tl-tag" data-i="' + i + '" data-k="tag" title="' + esc(b.tag) + '">' + pilihTag(b.tag) + '</select>' +
+      /* 🔴 19 Okt 2026: SATU tombol berganti Kredit ⇄ Debit (arahan Bapak).
+         Tag yang mengunci arah → tombol mati, tulisannya tetap arah tag itu. */
+      '<div class="tl-dk' + (tetap ? ' auto' : '') + '">' +
+      '<button data-arah="' + arah + '" data-i="' + i + '" class="on"' + (tetap ? ' disabled' : '') + '>' +
+        (arah === 'D' ? t('Debit') : t('Kredit')) + '</button></div>' +
+      '<input class="tl-jml' + (b.auto ? ' auto' : '') + '" type="text" inputmode="decimal" data-i="' + i +
+        '" data-k="jml" value="' + esc(b.jml) + '" placeholder="0"' +
+        (b.auto ? ' title="' + esc(t('Pajak dihitung otomatis') + ' ' + ratePajak() + '%') + '"' : '') + '>' +
+      '<button class="tl-del" data-del="' + i + '" title="Hapus baris">✕</button></div>' +
+      (barisReimburse(b) ? pilihHutangUntuk(b, i) : '');
+  }).join('');
+  var daftarTes = TX().slice(0, 12).map(function (e) {
+    return '<div class="tl-tes"><div><b>' + esc(e.ket) + '</b><small>' + esc(String(e.tanggal).split('-').reverse().join('/')) +
+      ' · ' + esc(e.fund) + ' · ' + esc(e.tag) + ' · ' + (e.arah === 'D' ? 'masuk' : 'keluar') + ' ' + rp2(e.jumlah) +
+      '</small></div><button class="btn-kecil" data-batal="' + e.id + '">↩️ ' + t('Batalkan') + '</button></div>';
+  }).join('');
+  wadah.innerHTML =
+    '<div class="tl-banner">' + t('Tersimpan di server') + ' · ' + esc(B() ? B().label : '') + '</div>' +
+    (formTes.mode === 'ubah'
+      ? '<div class="peringatan-tag">✎ ' + t('Mengubah transaksi') + ' #' + esc(formTes.id) + ' — ' +
+        t('tekan Simpan kalau sudah benar.') + '</div>'
+      : '') +
+    '<div class="sec">TANGGAL & KETERANGAN</div>' +
+    '<div class="tl-card"><input type="date" id="tlTgl" value="' + esc(formTes.tgl) + '">' +
+    '<input type="text" id="tlKet" placeholder="Keterangan" value="' + esc(formTes.ket) + '" style="margin-top:6px"></div>' +
+    '<div class="sec">JURNAL — tiap baris = 1 catatan bank, punya tag sendiri</div>' +
+    '<div class="tl-card">' + baris +
+    '<button class="btn-kecil" id="tlTambah" style="width:100%;margin-top:8px"' + (formTes.baris.length >= KMAX_TES ? ' disabled' : '') + '>＋ Tambah baris jurnal</button></div>' +
+    '<div class="sec">RINGKASAN</div><div class="tl-card" id="tlRing"></div>' +
+    '<div class="tl-card"><button class="btn-utama" id="tlSimpan" style="width:100%">' +
+      (formTes.mode === 'ubah' ? t('Simpan perubahan') : t('Simpan')) + '</button>' +
+      (formTes.mode === 'ubah'
+        ? '<button class="btn-kecil" id="tlBatalUbah" style="width:100%;margin-top:6px">' +
+          t('Batal') + '</button>'
+        : '') + '</div>' +
+    '<div class="sec">' + t('Tersimpan di server') + '</div>' +
+    (daftarTes ? '<div class="tl-card">' + daftarTes + '</div>' : '<div class="empty">' + t('Belum ada transaksi') + '</div>');
+  aturLebarBaris();
+  hitungRingTes();
+  muatSaldoForm(bln.kunci);
+  if (formTes.baris.some(barisReimburse) && !HUTANG_DIMUAT && !HUTANG_JANJI) {
+    muatHutang().then(function () {
+      if (layar === 'input' && formTes && formTes.baris.some(barisReimburse)) gbrInput();
+    }).catch(function (e) { pesan(e.message); });
+  }
+}
+
+/* ringkasan: Masuk & Keluar HANYA dari tag yang dihitung laporan.
+   Transfer · Koreksi · Pinjam · Hutang · Reimburse = uang numpang lewat, tidak dihitung (agents.md Bagian 9). */
+Object.assign(KAMUS, {
+  'Bayar Hutang': 'Pay debt',
+  '-- Pilih Hutang --': '-- Select debt --',
+  'Memuat hutang…': 'Loading debts…',
+  'Tidak ada hutang belum lunas': 'No outstanding debts',
+  'Hutang awal': 'Original debt',
+  'Sudah dibayar': 'Already paid',
+  'Sisa': 'Remaining',
+  'Sisa sebelum pembayaran ini': 'Remaining before this payment',
+  'Sisa setelah pembayaran ini': 'Remaining after this payment',
+  'Pengembalian': 'Repayment'
+});
+var TAG_TIDAK_DIHITUNG = ['Transfer', 'Koreksi', 'Pinjam', 'Hutang', 'Reimburse'];
+function hitungRingTes() {
+  var masuk = 0, keluar = 0, per = {};
+  formTes.baris.forEach(function (b) {
+    var n = numTes(b.jml), a = arahTetapTag(b.tag) || b.arah;
+    if (TAG_TIDAK_DIHITUNG.indexOf(b.tag) === -1) {
+      if (a === 'D') masuk += n; else keluar += n;
+    }
+    per[b.fund] = (per[b.fund] || 0) + (a === 'D' ? n : -n);
+  });
+  formTes.baris.forEach(rincianSisaHutang);
+  var r = document.getElementById('tlRing');
+  if (!r) return;
+  var adaTransfer = formTes.baris.some(function (b) {
+    return b.tag === 'Transfer' && numTes(b.jml) > 0;
+  });
+  r.innerHTML = (adaTransfer
+      ? '<div class="peringatan-tag">⚠️ ' + t('Tag "Transfer" artinya uang PINDAH TEMPAT — tidak dihitung di Ringkasan bulan ini.') +
+        '<br>' + t('Kalau ini belanja biasa, ganti tagnya (mis. Rumah / Pribadi / Pet).') + '</div>'
+      : '') +
+    '<div class="tl-r"><span>Total masuk (dihitung)</span><b class="mono">+' + rp2(masuk) + '</b></div>' +
+    '<div class="tl-r"><span>Total keluar (dihitung)</span><b class="mono">' + (keluar ? '−' : '') + rp2(keluar) + '</b></div>' +
+    Object.keys(per).map(function (f) {
+      var data = saldoForm.data && saldoForm.data.filter(function (x) { return x.nama === f; })[0];
+      var saldo = data && data.saldo !== null && data.saldo !== undefined && Number.isFinite(Number(data.saldo))
+        ? rp2(Number(data.saldo)) : (saldoForm.status === 'memuat' || saldoForm.status === 'menunggu' ? t('Memuat saldo…') : t('Saldo tidak tersedia'));
+      return '<div class="tl-r sub"><span>' + esc(f) + '</span><b class="mono">' + (per[f] >= 0 ? '+' : '') + rp2(per[f]) + '</b></div>' +
+        '<div class="tl-r sub"><span>' + t('Saldo tersimpan') + '</span><b class="mono">' + saldo + '</b></div>';
+    }).join('');
+}
+
+/* SIMPAN KE SERVER — satu tindakan boleh berisi beberapa jurnal.
+   Tampilan TIDAK berubah; yang berganti hanya tujuannya (server). */
+function simpanTesDariForm() {
+  var tgl = document.getElementById('tlTgl').value;
+  var ket = document.getElementById('tlKet').value.trim();
+  var bln = bulanDariTgl(tgl);
+  var isi = formTes.baris.filter(function (b) { return numTes(b.jml) > 0; });
+  if (!bln) { pesan(t('Tanggal di luar bulan yang tersedia.')); return; }
+  if (!ket) { pesan(t('Keterangan belum diisi.')); return; }
+  if (!isi.length) { pesan(t('Belum ada jumlah yang diisi.')); return; }
+
+  var tombol = document.getElementById('tlSimpan');
+  if (tombol) { tombol.disabled = true; tombol.textContent = t('Menyimpan…'); }
+
+  var ubah = (formTes.mode === 'ubah' && formTes.id);
+  var b0 = isi[0];
+  var f0 = FUND().filter(function (x) { return x.nama === b0.fund; })[0];
+  var arah0 = arahTetapTag(b0.tag) || b0.arah;
+
+  /* ✎ UBAH: Worker hanya mengubah SATU baris. Kalau Bapak menambah baris
+     saat mengubah, baris pertama diubah dan sisanya dicatat sebagai baru. */
+  var janji = ubah
+    ? panggilServer('ubah', {
+        id: Number(formTes.id), tanggal: tgl, keterangan: ket,
+        fundId: f0 ? f0.id : 0, tag: b0.tag, arah: arah0, jumlah: numTes(b0.jml), loanId: Number(b0.loanId) || 0
+      }).then(function () {
+        var sisa = isi.slice(1);
+        if (!sisa.length) return null;
+        return panggilServer('catat', {
+          tanggal: tgl, keterangan: ket,
+          baris: sisa.map(function (b) {
+            var f = FUND().filter(function (x) { return x.nama === b.fund; })[0];
+            return { fundId: f ? f.id : 0, tag: b.tag, arah: arahTetapTag(b.tag) || b.arah, jumlah: numTes(b.jml), loanId: Number(b.loanId) || 0 };
+          })
+        });
+      })
+    : panggilServer('catat', {
+        tanggal: tgl, keterangan: ket,
+        baris: isi.map(function (b) {
+          var f = FUND().filter(function (x) { return x.nama === b.fund; })[0];
+          return { fundId: f ? f.id : 0, tag: b.tag, arah: arahTetapTag(b.tag) || b.arah, jumlah: numTes(b.jml), loanId: Number(b.loanId) || 0 };
+        })
+      });
+
+  janji.then(function () {
+    formTes = null;
+    barisDipilih = 0;
+    return muatDariServer();
+  }).then(function () {
+    gbrInput();
+    pesan(t(ubah ? 'Perubahan tersimpan.' : 'Tersimpan ke server.'));
+  }).catch(function (e) {
+    if (tombol) { tombol.disabled = false; tombol.textContent = t(ubah ? 'Simpan perubahan' : 'Simpan'); }
+    pesan(e.message);
+  });
+}
+
+function batalkanTes(id) {
+  if (!confirm(t('Batalkan transaksi ini?') + '\n' + t('Saldo fund akan kembali seperti sebelum transaksi ini.'))) return;
+  panggilServer('batalkan', { id: Number(id) }).then(function () {
+    return muatDariServer();
+  }).then(function () {
+    gbrInput(); gbrDash();
+    pesan(t('Sudah dibatalkan.'));
+  }).catch(function (e) { pesan(e.message); });
+}
+
+function _batalLamaJanganDipakai(id) {
+  simpanTesKeMemori(bacaTes().filter(function (e) { return String(e.id) !== String(id); }));
+  terapkanTes();
+  gbrInput();
+}
+
+/* 🔴 Angka harga diformat saat diketik (26.504.730,59) supaya mudah dibaca
+   dan tidak salah hitung nol. Nilai aslinya tetap disimpan apa adanya. */
+function formatJml(teks) {
+  var bersih = String(teks).replace(/[^0-9,]/g, '');
+  var pisah = bersih.split(',');
+  var bulat = pisah[0].replace(/^0+(?=\d)/, '');
+  var sen = pisah.length > 1 ? ',' + pisah.slice(1).join('').slice(0, 2) : '';
+  if (!bulat && !sen) return '';
+  return bulat.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + sen;
+}
+
+document.getElementById('inputIsi').addEventListener('input', function (e) {
+  if (!formTes) return;
+  if (e.target.id === 'tlTgl') formTes.tgl = e.target.value;
+  else if (e.target.id === 'tlKet') formTes.ket = e.target.value;
+  else if (e.target.dataset.k === 'jml') {
+    var i = +e.target.dataset.i;
+    var rapi = formatJml(e.target.value);
+    if (rapi !== e.target.value) {
+      e.target.value = rapi;
+      try { e.target.setSelectionRange(rapi.length, rapi.length); } catch (err) { /* diam */ }
+    }
+    formTes.baris[i].jml = rapi;
+    if (barisBunga(formTes.baris[i])) {
+      if (selaraskanPajak()) { gbrInputJagaFokus(i); return; }
+      segarkanPajak();
+    }
+    hitungRingTes();
+  }
+});
+document.getElementById('inputIsi').addEventListener('change', function (e) {
+  if (e.target.dataset.hutang !== undefined) {
+    terapkanPilihanHutang(Number(e.target.dataset.hutang), e.target.value);
+    gbrInput();
+    return;
+  }
+  if (!formTes) return;
+  var i = +e.target.dataset.i;
+  if (e.target.dataset.k === 'jml') {
+    /* 🔴 saat selesai mengetik → lengkapi jadi 2 desimal (30.000 → 30.000,00).
+       Saat masih mengetik TIDAK dipaksa, supaya tidak mengganggu. */
+    var rapi = formatJml(e.target.value);
+    if (rapi) {
+      var pisah = rapi.split(',');
+      rapi = pisah[0] + ',' + (pisah[1] || '').padEnd(2, '0');
+    }
+    e.target.value = rapi;
+    formTes.baris[i].jml = rapi;
+    if (barisBunga(formTes.baris[i])) {
+      if (selaraskanPajak()) { gbrInput(); return; }
+      segarkanPajak();
+    }
+    hitungRingTes();
+    return;
+  }
+  if (e.target.dataset.k === 'fund') { formTes.baris[i].fund = e.target.value; hitungRingTes(); }
+  if (e.target.dataset.k === 'tag') {
+    formTes.baris[i].tag = e.target.value;
+    /* 🔴 19 Okt 2026 — dipelajari dari `c:\data\keuangan`:
+       arah mengikuti ARAH BAWAAN tag itu (kolom `journal_type`).
+       Tag kunci (Rumah/Pribadi/Pet/Mobil) → Kredit, tombol mati.
+       Tag bebas → arah bawaan tag, Bapak masih boleh mengubahnya. */
+    formTes.baris[i].arah = arahBawaanTag(e.target.value);
+    gbrInput();
+  }
+});
+document.getElementById('inputIsi').addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.id === 'tlSimpan') { simpanTesDariForm(); return; }
+  if (b.id === 'tlBatalUbah') { formTes = null; barisDipilih = 0; ke('tx'); return; }
+  if (b.id === 'tlTambah') { formTes.baris.push({ fund: B().fund[0].nama, tag: tagBawaan(B()), arah: 'K', jml: '' }); gbrInput(); return; }
+  /* 🔴 19 Okt 2026: satu tombol berganti Kredit ⇄ Debit (arahan Bapak). */
+  if (b.dataset.arah) {
+    var br = formTes.baris[+b.dataset.i];
+    br.arah = (br.arah === 'D') ? 'K' : 'D';
+    if (br.tag !== 'Reimburse') br.loanId = 0;
+    gbrInput();
+    return;
+  }
+  if (b.dataset.del !== undefined && formTes.baris.length > 1) { formTes.baris.splice(+b.dataset.del, 1); gbrInput(); return; }
+  if (b.dataset.batal) { if (confirm('Batalkan data tes ini?')) batalkanTes(b.dataset.batal); }
+});
+
+/* ---- 15. MULAI — tunggu server dulu ---- */
+pasangGerbang();
+
+if (CLOUD.pin) {
+  muatDariServer().then(function () {
+    document.getElementById('gerbang').hidden = true;
+    document.getElementById('tabs').hidden = false;
+    document.querySelector('.head').hidden = false;
+    tampil('dash');
+  }).catch(function (e) {
+    document.getElementById('gerbangPesan').className = 'gerbang-pesan tampil salah';
+    document.getElementById('gerbangPesan').textContent = e.message;
+  });
+}
+
+/* ============================================================
+   14b. ✎ EDIT & ✕ HAPUS — tombol kepala (order Bapak 15 Okt 2026)
+   ============================================================ */
+
+/** Baris yang sedang dipanggil (0 = belum ada). */
+function barisTerpanggil() {
+  if (!barisDipilih) return null;
+  var arr = TX().filter(function (x) { return x.id === barisDipilih; });
+  return arr.length ? arr[0] : null;
+}
+
+/** Tombol ✎ ✕: ABU-ABU selama belum ada baris dipanggil, HITAM kalau sudah. */
+function siapkanTombolBaris() {
+  var e = document.getElementById('btnEdit');
+  var d = document.getElementById('btnHapus');
+  if (!e || !d) return;
+  var ada = !!barisTerpanggil();
+  e.disabled = !ada;
+  d.disabled = !ada;
+  e.classList.toggle('siap', ada);
+  d.classList.toggle('siap', ada);
+}
+
+/** Ketuk baris → panggil data lama (dipakai juga oleh tombol ✎ ✕). */
+function panggilBaris(id) {
+  barisDipilih = Number(id) || 0;
+  gbrTx();
+  siapkanTombolBaris();
+}
+
+/** ✎ — buka form Catat berisi data lama, siap diubah. */
+function editBaris() {
+  var x = barisTerpanggil();
+  if (!x) { pesan(t('Ketuk satu baris transaksi dulu, baru tekan Edit.')); return; }
+  var bln = B();
+  if (!bln) return;
+  if (bln.terkunci) { pesan(t('Bulan ini terkunci — tidak bisa diubah.')); return; }
+
+  formTes = {
+    mode: 'ubah',
+    id: x.id,
+    tgl: x.tanggal,
+    ket: x.ket,
+    baris: [{ fund: x.fund, tag: x.tag, arah: x.arah, jml: rp2(x.jumlah), loanId: x.loanId || 0 }]
+  };
+  ke('input');
+}
+
+/** ✕ — batalkan transaksi (soft delete). Bisa dipulihkan dari layar Riwayat. */
+function hapusBaris() {
+  var x = barisTerpanggil();
+  if (!x) { pesan(t('Ketuk satu baris transaksi dulu, baru tekan Hapus.')); return; }
+  var bln = B();
+  if (bln && bln.terkunci) { pesan(t('Bulan ini terkunci — tidak bisa dihapus.')); return; }
+
+  var f = FUND().filter(function (y) { return y.nama === x.fund; })[0];
+  var sesudah = f ? f.saldo - (x.arah === 'D' ? x.jumlah : -x.jumlah) : null;
+  if (!confirm(t('Hapus transaksi ini?') + '\n\n' + x.tanggal + ' · ' + x.ket + '\n' +
+      (x.arah === 'D' ? '+' : '−') + rp2(x.jumlah) + ' · ' + x.fund + '\n\n' +
+      (sesudah === null ? '' :
+        t('Saldo') + ' ' + x.fund + ': ' + rp2(f.saldo) + ' → ' + rp2(sesudah) + '\n\n') +
+      t('Bisa dipulihkan dari layar Riwayat.'))) return;
+
+  var d = document.getElementById('btnHapus');
+  if (d) d.disabled = true;
+  panggilServer('batalkan', { id: x.id }).then(function () {
+    barisDipilih = 0;
+    return muatDariServer();
+  }).then(function () {
+    gbrTx();
+    pesan(t('Sudah dihapus. Bisa dipulihkan dari Riwayat.'));
+  }).catch(function (e) {
+    if (d) d.disabled = false;
+    pesan(e.message);
+  });
+}
+
+document.getElementById('btnEdit').addEventListener('click', editBaris);
+document.getElementById('btnHapus').addEventListener('click', hapusBaris);
+
+
+/* ============================================================
+   14b2. REIMBURSE → pilih induk Hutang, simpan loan_id
+   ============================================================ */
+var HUTANG_TERBUKA = [];
+var HUTANG_DIMUAT = false;
+var HUTANG_JANJI = null;
+
+function muatHutang() {
+  if (HUTANG_DIMUAT) return Promise.resolve(HUTANG_TERBUKA);
+  if (HUTANG_JANJI) return HUTANG_JANJI;
+  HUTANG_DIMUAT = false;
+  HUTANG_JANJI = panggilServer('hutang').then(function (r) {
+    HUTANG_TERBUKA = r.data || [];
+    HUTANG_DIMUAT = true;
+    HUTANG_JANJI = null;
+    return HUTANG_TERBUKA;
+  }).catch(function (e) {
+    HUTANG_JANJI = null;
+    throw e;
+  });
+  return HUTANG_JANJI;
+}
+
+function segarkanHutang() {
+  /* Hanya tandai basi. Pemuatan berikutnya dilakukan ketika formulir dibuka;
+     jangan memicu gambar ulang dari dalam muatDariServer. */
+  HUTANG_TERBUKA = [];
+  HUTANG_DIMUAT = false;
+  HUTANG_JANJI = null;
+}
+
+function barisReimburse(b) {
+  return b && b.tag === 'Reimburse' && (arahTetapTag(b.tag) || b.arah) === 'D';
+}
+
+function hutangDipilih(b) {
+  var id = Number(b.loanId) || 0;
+  var h = HUTANG_TERBUKA.filter(function (x) { return x.id === id; })[0];
+  if (h) return h;
+  /* Saat mengubah transaksi lama, induknya bisa sudah tidak masuk daftar terbuka. */
+  var semua = [];
+  BULAN.forEach(function (bln) { semua = semua.concat(bln.tx || []); });
+  var x = semua.filter(function (y) { return y.id === id && y.hutang; })[0];
+  return x ? x.hutang : null;
+}
+
+/* Angka induk TIDAK berkurang; yang berkurang adalah SISA.
+   Saat Edit, transaksi ini sudah termasuk dalam h.dibayar/h.sisa dari server.
+   Keluarkan dulu dari dasar perhitungan supaya tidak dihitung dua kali. */
+function rincianSisaHutang(b, i) {
+  if (!barisReimburse(b)) return;
+  var w = document.querySelector('[data-hutang-rincian="' + i + '"]');
+  if (!w) return;
+  var h = hutangDipilih(b);
+  if (!h) { w.textContent = ''; return; }
+  var dibayar = h.dibayar;
+  var sebelum = h.sisa;
+  if (formTes.mode === 'ubah') {
+    dibayar = Math.max(0, h.dibayar - numTes(b.jml));
+    sebelum = h.sisa + numTes(b.jml);
+  }
+  var setelah = Math.max(0, sebelum - numTes(b.jml));
+  w.innerHTML = esc(h.tanggal || '') + ' · ' + t('Hutang awal') + ' ' + rp2(h.jumlah) + '<br>' +
+    t('Sudah dibayar') + ' ' + rp2(dibayar) + ' · ' + t('Sisa sebelum pembayaran ini') + ' ' + rp2(sebelum) +
+    '<br><b>' + t('Sisa setelah pembayaran ini') + ' ' + rp2(setelah) + '</b>';
+}
+
+function pilihHutangUntuk(b, i) {
+  var h = hutangDipilih(b);
+  var pilihan = HUTANG_TERBUKA.slice();
+  if (h && !pilihan.some(function (x) { return x.id === h.id; })) {
+    /* Hutang yang sedang dibayar tersedia meskipun Reimburse lama sudah
+       membuat sisa server nol — jumlah di bawah menunjukkan sisa SEBELUMNYA. */
+    pilihan.unshift(Object.assign({}, h, { sisa: h.sisa + numTes(b.jml) }));
+  }
+  return '<div class="tl-hutang" data-hutang-baris="' + i + '">' +
+    '<label for="tlHutang' + i + '">🔗 ' + t('Bayar Hutang') + '</label>' +
+    '<select id="tlHutang' + i + '" data-hutang="' + i + '"' + (HUTANG_DIMUAT ? '' : ' disabled') + '>' +
+      '<option value="0">' + (HUTANG_DIMUAT ? t('-- Pilih Hutang --') : t('Memuat hutang…')) + '</option>' +
+      pilihan.map(function (x) {
+        return '<option value="' + x.id + '"' + (Number(b.loanId) === x.id ? ' selected' : '') + '>#' + x.id + ' · ' +
+          esc(x.ket) + ' · ' + esc(x.fund || '') + ' · ' + t('Sisa') + ' ' + rp2(x.sisa) + '</option>';
+      }).join('') +
+    '</select>' +
+    (HUTANG_DIMUAT && !pilihan.length ? '<small>' + t('Tidak ada hutang belum lunas') + '</small>' : '') +
+    (h ? '<small data-hutang-rincian="' + i + '">' + esc(h.tanggal || '') + ' · ' + t('Hutang awal') + ' ' + rp2(h.jumlah) +
+      '<br>' + t('Sudah dibayar') + ' ' + rp2(h.dibayar) + ' · ' + t('Sisa sebelum pembayaran ini') + ' ' + rp2(h.sisa) +
+      '<br><b>' + t('Sisa setelah pembayaran ini') + ' ' + rp2(Math.max(0, h.sisa - numTes(b.jml))) + '</b></small>' : '') +
+    '</div>';
+}
+
+function terapkanPilihanHutang(i, loanId) {
+  var b = formTes.baris[i];
+  if (!b) return;
+  b.loanId = Number(loanId) || 0;
+  var h = hutangDipilih(b);
+  if (!h) return;
+  /* Isi hanya kalau masih kosong — jangan menimpa koreksi Bapak. */
+  if (!b.jml) b.jml = rp2(h.sisa);
+  if (!formTes.ket.trim()) formTes.ket = t('Pengembalian') + ': ' + h.ket;
+  rincianSisaHutang(b, i);
+}
+
+
+
+/* ============================================================
+   14c. 🧾 PAJAK BUNGA OTOMATIS
+   ------------------------------------------------------------
+   Tag "Bunga" kena pajak (has_tax=1). Begitu baris Bunga diisi,
+   baris Pajak muncul sendiri dengan angka rate dari server.
+   ============================================================ */
+
+/** Rate pajak bunga dari server (tax_config). Cadangan 20 kalau belum ada. */
+function ratePajak() {
+  var b = B();
+  if (b && b.pajak && typeof b.pajak.rate === 'number') return b.pajak.rate;
+  return 20;
+}
+
+/** Batas minimum bunga yang tidak dipotong pajak (0 = selalu dipotong). */
+function minPajak() {
+  var b = B();
+  if (b && b.pajak && typeof b.pajak.minimum === 'number') return b.pajak.minimum;
+  return 0;
+}
+
+/** Apakah baris ini tag Bunga yang masuk (D)? */
+function barisBunga(b) {
+  return b && b.tag === 'Bunga' && (arahTetapTag(b.tag) || b.arah) === 'D';
+}
+
+/** Apakah baris ini tag Pajak? */
+function barisPajak(b) {
+  return b && b.tag === 'Pajak';
+}
+
+/** Pajak = bunga × rate ÷ 100, dibulatkan 2 desimal (sen). */
+function hitungPajak(bunga) {
+  var n = Math.round(bunga * ratePajak()) / 100;
+  return Math.round(n * 100) / 100;
+}
+
+/** Angka → teks 2 desimal gaya Indonesia (12328.76 → "12.328,76"). */
+function jmlTeks(n) {
+  return rp2(n);
+}
+
+/**
+ * Selaraskan baris pajak dengan baris bunga.
+ * Dipanggil setiap kali form digambar / jumlah berubah.
+ *  • ada baris Bunga berisi  → pastikan ada baris Pajak tepat di bawahnya
+ *  • tidak ada baris Bunga   → buang baris Pajak yang dibuat otomatis
+ *  • Bapak sudah mengubah angka pajak sendiri → JANGAN ditimpa
+ * Kembalian: true kalau JUMLAH BARIS berubah (perlu gambar ulang form).
+ */
+function selaraskanPajak() {
+  if (!formTes || !formTes.baris) return false;
+  var arr = formTes.baris;
+  var berubah = false;
+
+  /* buang baris pajak otomatis yang bunganya sudah tidak ada / kosong */
+  for (var i = arr.length - 1; i >= 0; i--) {
+    if (arr[i].auto && barisPajak(arr[i])) {
+      var adaBunga = arr.some(function (x, j) {
+        return j !== i && barisBunga(x) && numTes(x.jml) > 0;
+      });
+      if (!adaBunga) { arr.splice(i, 1); berubah = true; }
+    }
+  }
+
+  /* tambahkan / perbarui baris pajak untuk tiap baris bunga */
+  for (var k = 0; k < arr.length; k++) {
+    var b = arr[k];
+    if (!barisBunga(b)) continue;
+    var bunga = numTes(b.jml);
+    if (!(bunga > 0)) continue;
+    if (bunga < minPajak()) continue;          /* bunga kecil → tidak dipotong */
+
+    var pajak = hitungPajak(bunga);
+    var sudah = arr[k + 1];
+    if (sudah && barisPajak(sudah)) {
+      /* Sudah ada baris pajak di bawahnya.
+         Hitung ulang HANYA kalau jumlah bunganya berubah — supaya koreksi
+         Bapak (mis. angka bank beda beberapa sen) tidak tertimpa saat form
+         digambar ulang. */
+      if (sudah.auto && sudah.dariBunga !== bunga) {
+        sudah.jml = jmlTeks(pajak);
+        sudah.fund = b.fund;
+        sudah.dariBunga = bunga;
+      }
+      continue;
+    }
+    /* sisipkan baris pajak tepat di bawah baris bunga */
+    arr.splice(k + 1, 0, {
+      fund: b.fund, tag: 'Pajak', arah: 'K', jml: jmlTeks(pajak),
+      auto: true, dariBunga: bunga
+    });
+    berubah = true;
+    k++;
+  }
+  return berubah;
+}
+
+/**
+ * Perbarui HANYA kotak angka baris pajak otomatis — tanpa menggambar ulang
+ * seluruh form. Dipakai saat Bapak masih MENGETIK angka bunga.
+ * 🔴 Bug nyata 19 Okt 2026: dulu tiap ketikan memanggil gbrInput() sehingga
+ *    kotak input hilang & fokus lompat ke baris pajak.
+ */
+function segarkanPajak() {
+  if (!formTes || !formTes.baris) return;
+  var wadah = document.getElementById('inputIsi');
+  if (!wadah) return;
+  formTes.baris.forEach(function (b, i) {
+    if (!b.auto) return;
+    var kotak = wadah.querySelector('input.tl-jml[data-i="' + i + '"]');
+    if (kotak && kotak.value !== b.jml) kotak.value = b.jml;
+  });
+}
+
+/**
+ * Gambar ulang form TAPI kembalikan fokus + posisi kursor ke kotak yang
+ * sedang diisi. Dipakai kalau jumlah baris berubah (baris pajak muncul/hilang)
+ * saat Bapak masih mengetik — supaya kursor tidak melompat.
+ */
+function gbrInputJagaFokus(i) {
+  var wadah = document.getElementById('inputIsi');
+  var kotak = wadah ? wadah.querySelector('input.tl-jml[data-i="' + i + '"]') : null;
+  var pos = kotak ? kotak.selectionStart : null;
+  gbrInput();
+  if (!kotak) return;
+  var baru = document.getElementById('inputIsi').querySelector('input.tl-jml[data-i="' + i + '"]');
+  if (!baru) return;
+  baru.focus();
+  try {
+    var p = (pos === null || pos > baru.value.length) ? baru.value.length : pos;
+    baru.setSelectionRange(p, p);
+  } catch (err) { /* diam */ }
+}
+
+
+/* ============================================================
+   14d. 💬 PESAN SINGKAT (toast) — pengganti pesan()
+   ------------------------------------------------------------
+   Pesan muncul di bawah layar, hilang sendiri:
+     • berhasil  → 2,6 detik
+     • bermasalah → 6 detik (supaya sempat dibaca)
+   Tidak ada tombol OK, tidak memblokir pekerjaan.
+   ============================================================ */
+function pesan(teks, jenis) {
+  var w = document.getElementById('pesanWadah');
+  if (!w) return;
+  var d = document.createElement('div');
+  d.className = 'pesan' + (jenis ? ' ' + jenis : '');
+  d.textContent = teks;
+  w.appendChild(d);
+  setTimeout(function () { d.classList.add('tampil'); }, 10);
+  setTimeout(function () {
+    d.classList.remove('tampil');
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 300);
+  }, jenis === 'salah' ? 6000 : 2600);
+}
+
+/* 🔴 Chrome menawarkan "Save password?" karena menemukan kolom type=password.
+   UangKu tidak punya akun/password — PIN hanya kunci lokal (keluhan Bapak
+   15 Okt 2026, muncul 2×). Percobaan pertama GAGAL: HTML masih type=password
+   lalu diubah oleh skrip — Chrome sudah terlanjur memindai lebih dulu.
+   Perbaikan: HTML LANGSUNG type=text + kelas .sandi (disamarkan CSS).
+   Skrip di bawah hanya CADANGAN: kalau peramban tidak mendukung penyamaran,
+   kolom dikembalikan ke type=password supaya PIN tidak terlihat. */
+(function () {
+  var p = document.getElementById('gPin');
+  if (!p) return;
+  var uji = document.createElement('input');
+  uji.style.webkitTextSecurity = 'disc';
+  if (uji.style.webkitTextSecurity !== 'disc') {
+    p.type = 'password';
+    p.classList.remove('sandi');
+  }
+})();
+
+
+var saldoForm = { status: 'memuat', data: null };
+Object.assign(KAMUS, {
+  'Saldo tersimpan': 'Saved balance',
+  'Memuat saldo…': 'Loading balance…',
+  'Saldo tidak tersedia': 'Balance unavailable'
+});
+function muatSaldoForm(bulan) {
+  if (saldoForm.status !== 'memuat') return;
+  var permintaan = saldoForm;
+  permintaan.status = 'menunggu';
+  panggilServer('dashboard', { bulan: [bulan] }).then(function (r) {
+    var data = r.data && r.data.filter(function (b) { return b.kunci === bulan; })[0];
+    permintaan.data = data && Array.isArray(data.fund) ? data.fund : null;
+    permintaan.status = permintaan.data ? 'siap' : 'gagal';
+  }).catch(function () { permintaan.status = 'gagal'; }).then(function () {
+    if (saldoForm === permintaan && layar === 'input' && formTes) hitungRingTes();
+  });
+}
+
+
+/* ============================================================
+   14. CLOUD — pemuat data, gerbang PIN, layar Riwayat
+   ============================================================ */
+
+/** Bulan berikutnya dari sebuah kunci 'YYYY-MM'. */
+function bulanBerikut(kunci) {
+  var p = String(kunci).split('-');
+  var th = Number(p[0]), bl = Number(p[1]);
+  if (bl === 12) { th += 1; bl = 1; } else { bl += 1; }
+  return th + '-' + (bl < 10 ? '0' + bl : String(bl));
+}
+
+/** Nama bulan yang enak dibaca dari kunci 'YYYY-MM'. */
+function namaBulanKunci(kunci) {
+  var p = String(kunci).split('-');
+  var nm = ['Januari','Februari','Maret','April','Mei','Juni','Juli',
+    'Agustus','September','Oktober','November','Desember'];
+  return nm[Number(p[1]) - 1] + ' ' + p[0];
+}
+
+/**
+ * Buka bulan baru — saldo awal diambil dari saldo akhir bulan terakhir.
+ * Tanpa ini, mulai tanggal 1 bulan depan Bapak TIDAK BISA mencatat,
+ * karena bulan baru belum punya saldo awal.
+ */
+function bukaBulanBaru() {
+  if (!BULAN.length) { pesan(t('Belum ada data di server'), 'salah'); return; }
+  var terakhir = BULAN[0].kunci;
+  var tujuan = bulanBerikut(terakhir);
+  if (!confirm(t('Buka bulan baru?') + '\n\n' + namaBulanKunci(terakhir) +
+      ' → ' + namaBulanKunci(tujuan) + '\n' +
+      t('Saldo awal bulan baru diambil dari saldo akhir bulan terakhir, lalu bulan lama dikunci.'))) return;
+
+  panggilServer('bukaBulan', { bulan: tujuan }).then(function (r) {
+    return muatDariServer().then(function () { return r; });
+  }).then(function (r) {
+    pesan(r.sudahAda
+      ? t('Bulan itu sudah siap') + ': ' + namaBulanKunci(r.bulan)
+      : t('Bulan baru siap') + ': ' + namaBulanKunci(r.bulan) + ' · ' +
+        r.fund + ' fund · total ' + rp2(r.total) + ' Rp');
+  }).catch(function (e) { pesan(e.message, 'salah'); });
+}
+
+/** Ambil seluruh data bulan dari server, lalu gambar ulang seperti biasa. */
+function muatDariServer() {
+  return panggilServer('bulan', { batas: CLOUD.bulanMaks }).then(function (r) {
+    var daftar = r.data;
+    if (!daftar.length) throw new Error('Belum ada data di server');
+    return panggilServer('dashboard', { bulan: daftar });
+  }).then(function (r) {
+    BULAN = r.data;
+    BULAN_ASLI = null;
+    idxBulan = 0;
+    if (!FUND().some(function (f) { return f.nama === fundSaring; })) fundSaring = FUND_AWAL;
+    SIAP = true;
+    gambarUlang();
+    return true;
+  });
+}
+
+/**
+ * Apakah bulan berjalan sudah punya saldo awal?
+ * Kalau belum, Bapak TIDAK BISA mencatat — jadi harus diberi tahu.
+ * Dibandingkan dengan tanggal hari ini (WIB), bukan tanggal komputer.
+ */
+function bulanBerjalanBelumSiap() {
+  if (!BULAN.length) return null;
+  var kini = new Date(Date.now() + 7 * 3600 * 1000);
+  var kunci = kini.getUTCFullYear() + '-' +
+    (kini.getUTCMonth() + 1 < 10 ? '0' : '') + (kini.getUTCMonth() + 1);
+  var ada = BULAN.some(function (b) { return b.kunci === kunci; });
+  return ada ? null : kunci;
+}
+
+/** Pita peringatan di Dashboard — hanya muncul kalau memang perlu. */
+function pitaBulanBaru() {
+  var kurang = bulanBerjalanBelumSiap();
+  if (!kurang) return '';
+  return '<div class="pita-perlu">⚠️ ' + t('Bulan ini belum dibuka') + ': ' +
+    esc(namaBulanKunci(kurang)) + ' — ' + t('buka dulu supaya bisa mencatat') +
+    '<button class="btn-kecil" id="pitaBuka">' + t('Buka sekarang') + '</button></div>';
+}
+
+/* ---------- gerbang PIN ---------- */
+function pasangGerbang() {
+  var g = document.getElementById('gerbang');
+  var ge = document.getElementById('gerbangPesan');
+  document.getElementById('gPin').value = CLOUD.pin;
+  document.getElementById('gAlamat').value = CLOUD.alamat;
+
+  document.getElementById('gMasuk').addEventListener('click', function () {
+    CLOUD.pin = document.getElementById('gPin').value.trim();
+    CLOUD.alamat = document.getElementById('gAlamat').value.trim() || CLOUD.alamat;
+    ge.className = 'gerbang-pesan tampil';
+    ge.textContent = t('Menyambung…');
+    simpanCloud();
+    muatDariServer().then(function () {
+      g.hidden = true;
+      document.getElementById('tabs').hidden = false;
+      document.querySelector('.head').hidden = false;
+      tampil('dash');
+      ge.className = 'gerbang-pesan';
+    }).catch(function (e) {
+      ge.className = 'gerbang-pesan tampil salah';
+      ge.textContent = e.message;
+    });
+  });
+}
+
+/* ---------- layar Riwayat ---------- */
+function gbrRiwayat() {
+  var wadah = document.getElementById('riwayatIsi');
+  if (!wadah) return;
+  jadikanRiwayat = [];
+  wadah.innerHTML = '<div class="sec">' + t('Riwayat perubahan') + '</div>' +
+    '<div class="hint">' + t('Setiap catat, ubah, dan batalkan tercatat di sini. Bisa dikembalikan.') + '</div>' +
+    '<div id="riwayatDaftar"><div class="empty">' + t('Sedang memuat…') + '</div></div>';
+
+  panggilServer('riwayat', { batas: 60 }).then(function (r) {
+    var kotak = document.getElementById('riwayatDaftar');
+    if (!kotak) return;
+    if (!r.data.length) { kotak.innerHTML = '<div class="empty">' + t('Belum ada riwayat') + '</div>'; return; }
+
+    var nama = { CREATE: 'dibuat', UPDATE: 'diubah', DELETE: 'dibatalkan', RESTORE: 'dipulihkan' };
+    var aktif = {};
+    TX().forEach(function (x) { aktif[x.id] = true; });
+    kotak.innerHTML = '<div class="cover">' + r.data.map(function (x, i) {
+      var isi = '';
+      try {
+        var o = x.new_data ? JSON.parse(x.new_data) : (x.old_data ? JSON.parse(x.old_data) : null);
+        if (o) {
+          if (o.keterangan) isi = o.keterangan;
+          else if (o.description) isi = o.description;
+          else if (o.baris) isi = o.baris.length + ' jurnal';
+          else if (o.grup) isi = o.grup;
+          var n = o.amount || (o.baris && o.baris.length ? o.baris.reduce(function (s, b) { return s + Number(b.jumlah || 0); }, 0) : 0);
+          if (n) isi += ' · ' + rp2(n);
+        }
+      } catch (e) { isi = ''; }
+      jadikanRiwayat[i] = x;
+      /* Tombol mengikuti TRANSAKSI pada catatan ini, bukan catatan riwayat
+         sebelumnya. CREATE hanya boleh membatalkan transaksi yang masih aktif. */
+      var bisa = (x.action === 'CREATE' && aktif[Number(x.record_id)]) ||
+        (x.action === 'DELETE' && !aktif[Number(x.record_id)]);
+      var teksTombol = x.action === 'DELETE' ? ('↩️ ' + t('Pulihkan')) : t('Batalkan');
+      return '<div class="crow"><span class="cl"><b>' + esc(String(x.timestamp).slice(5, 16)) + '</b> · ' +
+        esc(t(nama[x.action] || x.action)) + '<br><small>' + esc(isi) + '</small></span>' +
+        (bisa ? '<button class="btn-kecil" data-riw="' + i + '">' + teksTombol + '</button>' : '') + '</div>';
+    }).join('') + '</div>';
+
+    kotak.querySelectorAll('[data-riw]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var x = jadikanRiwayat[+b.getAttribute('data-riw')];
+        if (!x) return;
+        var aksi = x.action === 'DELETE' || x.action === 'RESTORE' ? 'pulihkan' : 'batalkan';
+        if (!confirm(t(aksi === 'pulihkan' ? 'Pulihkan transaksi ini?' : 'Batalkan transaksi ini?') + '\n' +
+            t('Saldo fund akan menyesuaikan sendiri.'))) return;
+        b.disabled = true;
+        panggilServer(aksi, { id: Number(x.record_id) }).then(function () {
+          return muatDariServer();
+        }).then(function () {
+          gbrRiwayat(); gbrDash();
+        }).catch(function (e) { b.disabled = false; pesan(e.message, 'salah'); });
+      });
+    });
+  }).catch(function (e) {
+    var kotak = document.getElementById('riwayatDaftar');
+    if (kotak) kotak.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+  });
+}
+var jadikanRiwayat = [];
+
+</script>
+</body>
+</html>
