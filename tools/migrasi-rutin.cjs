@@ -17,6 +17,9 @@ function ddlRiwayatRutin(skema = 'uangku') {
     voided_at text,
     created_at text NOT NULL
   );
+  ALTER TABLE ${induk}."recurring" ADD COLUMN IF NOT EXISTS payment_state jsonb;
+  ALTER TABLE ${tabel} ADD COLUMN IF NOT EXISTS schedule_epoch text;
+  CREATE UNIQUE INDEX IF NOT EXISTS recurring_events_group_idx ON ${tabel} (journal_group_id);
   CREATE INDEX IF NOT EXISTS recurring_events_recurring_idx
     ON ${tabel} (recurring_id, purchase_date DESC, id DESC) WHERE voided_at IS NULL;
   CREATE INDEX IF NOT EXISTS recurring_events_transaction_idx ON ${tabel} (transaction_id);`;
