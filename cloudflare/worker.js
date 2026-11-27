@@ -10,7 +10,7 @@
    BACA  : bulan · dashboard · fund · tag · snapshot · transaksi · saldo
            · ringkasan · riwayat · hutang (belum lunas untuk Reimburse) · rutin
    TULIS : catat (1 atau banyak jurnal) · ubah · batalkan · pulihkan
-           · bukaBulan (siapkan saldo awal bulan baru)
+           · bukaBulan (siapkan saldo awal bulan baru) · rutinSimpan · rutinNonaktif
    ============================================================ */
 
 const CORS = {
@@ -199,11 +199,21 @@ async function ambilTransaksi(env, skema, id) {
   return r[0] || null;
 }
 
+function targetAudit(skema) {
+  return `INSERT INTO ${skema}.audit_log (username, action, table_name, record_id, old_data, new_data, timestamp)`;
+}
+
 function catatRiwayat(skema, aksi, id, lama, baru) {
-  return `INSERT INTO ${skema}.audit_log (username, action, table_name, record_id, old_data, new_data, timestamp) ` +
+  return `${targetAudit(skema)} ` +
     `VALUES ('hp', ${teks(aksi)}, 'transactions', ${bulat(id)}, ` +
     `${lama === null ? "NULL" : teks(JSON.stringify(lama))}, ` +
     `${baru === null ? "NULL" : teks(JSON.stringify(baru))}, ${teks(waktuSekarang())})`;
+}
+
+function arahJurnal(tag, pilihan) {
+  const tetap = tag.journal_type === 'D' || tag.journal_type === 'K';
+  if ((TAG_BEBAS.includes(tag.name) || !tetap) && (pilihan === 'D' || pilihan === 'K')) return pilihan;
+  return tag.journal_type === 'D' ? 'D' : 'K';
 }
 
 /** Terjemahkan satu baris jurnal dari pengguna → siap tulis. */
@@ -232,15 +242,7 @@ async function siapkanBaris(env, skema, b) {
   /* BEBAS kalau: ① termasuk 4 tag bawaan bebas, ATAU ② tag itu sendiri tidak
      punya arah tetap (`journal_type` kosong) — mis. tag BARU yang dibuat
      dengan pilihan "— Bebas —". Tanpa ②, tag baru langsung terkunci Kredit. */
-  const bebas = TAG_BEBAS.indexOf(tag.name) !== -1 ||
-    (tag.journal_type !== "D" && tag.journal_type !== "K");
-  let arah;
-  if (bebas) {
-    arah = b.arah === "D" || b.arah === "K" ? b.arah : null;
-    if (!arah) arah = tag.journal_type === "D" || tag.journal_type === "K" ? tag.journal_type : "K";
-  } else {
-    arah = tag.journal_type === "D" ? "D" : "K";
-  }
+  const arah = arahJurnal(tag, b.arah);
 
   const journalId = await ambilJurnal(env, skema, fundId, arah);
   if (!journalId) throw new Error(`Jurnal ${arah} untuk fund itu tidak ada`);
@@ -1069,6 +1071,8 @@ export default {
         case "ubah":       return await aksiUbah(env, skema, isi);
         case "batalkan":   return await aksiBatalkan(env, skema, isi);
         case "pulihkan":   return await aksiPulihkan(env, skema, isi);
+        case "rutinSimpan":    return await aksiTulisRutin(env, skema, isi, aksiRutinSimpan);
+        case "rutinNonaktif":  return await aksiTulisRutin(env, skema, isi, aksiRutinNonaktif);
 
         default:
           return balas({ ok: false, error: "Perintah tidak dikenal" }, 400);
@@ -1126,7 +1130,7 @@ function tambahHari(tanggal, hari) {
   return hasil.toISOString().split('T', 1)[0];
 }
 
-// Dipakai oleh perintah bayar pada tahap berikutnya.
+// Dipakai saat mengubah jadwal dan saat membayar rutin.
 function jadwalBerikutnya(jatuhTempo, jadwal) {
   const { frequency, interval, target_day } = jadwal;
   if (!Number.isSafeInteger(interval) || interval < 1) throw new RangeError('Interval rutin harus bilangan bulat positif.');
@@ -1173,6 +1177,197 @@ function statusAlarm(hariIni, tanggal, pengingatHari) {
   const sisa = selisihHari(hariIni, tanggal);
   if (sisa <= 0) return 'perlu';
   return pengingatHari !== null && pengingatHari > 0 && sisa <= pengingatHari ? 'pengingat' : 'akan';
+}
+
+/* ------------------------------------------------------------------
+   RUTIN — TULIS
+   ------------------------------------------------------------------ */
+
+class GalatRutin extends Error {
+  constructor(pesan, status = 400) {
+    super(pesan);
+    this.status = status;
+  }
+}
+
+async function aksiTulisRutin(env, skema, isi, jalankan) {
+  try {
+    return await jalankan(env, skema, isi);
+  } catch (e) {
+    if (e instanceof GalatRutin) return balas({ ok: false, error: e.message }, e.status);
+    console.error({ aksi: isi.aksi, pesan: 'Penyimpanan rutin gagal' });
+    return balas({ ok: false, error: 'Rutin tidak dapat disimpan. Coba lagi.' }, 502);
+  }
+}
+
+function idRutinValid(id, label) {
+  if (!Number.isSafeInteger(id) || id < 1) throw new GalatRutin(`${label} harus bilangan bulat positif.`);
+  return id;
+}
+
+function teksRutinValid(nilai, label, panjang) {
+  if (typeof nilai !== 'string' || !nilai.trim() || nilai.trim().length > panjang || nilai.includes('\0')) {
+    throw new GalatRutin(`${label} wajib diisi, maksimal ${panjang} karakter.`);
+  }
+  return nilai.trim();
+}
+
+async function ambilRutin(env, skema, id) {
+  const [hasil] = await jalankanSQL(env, `SELECT ROW_TO_JSON(r)::text AS lama, j.type AS arah
+    FROM ${skema}.recurring r LEFT JOIN ${skema}.journals j ON j.id = r.journal_id
+    WHERE r.id = ${bulat(id)}`);
+  if (!hasil) throw new GalatRutin('Rutin tidak ditemukan.', 404);
+  return { ...hasil, data: JSON.parse(hasil.lama) };
+}
+
+/** Mutasi dan audit dalam satu statement: gagal audit berarti perubahan juga gagal. */
+async function tulisRutinDenganAudit(env, skema, aksi, nilai, lama) {
+  const tabel = `${skema}.recurring`;
+  const mutasi = lama
+    ? `UPDATE ${tabel} AS r SET ${Object.entries(nilai).map(([k, v]) => `${k} = ${v}`).join(', ')}
+       WHERE r.id = ${bulat(lama.data.id)} AND TO_JSONB(r) = ${teks(lama.lama)}::jsonb RETURNING r.*`
+    : `INSERT INTO ${tabel} (${Object.keys(nilai).join(', ')}) VALUES (${Object.values(nilai).join(', ')}) RETURNING *`;
+  const [hasil] = await jalankanSQL(env, `WITH perubahan AS (${mutasi}), audit AS (
+    ${targetAudit(skema)}
+    SELECT 'hp', ${teks(aksi)}, 'recurring', id, ${teks(lama?.lama)}, ROW_TO_JSON(perubahan)::text, ${teks(waktuSekarang())}
+    FROM perubahan RETURNING record_id
+  ) SELECT ROW_TO_JSON(perubahan)::text AS rutin FROM perubahan JOIN audit ON record_id = id`);
+  if (!hasil) throw new GalatRutin('Rutin baru saja berubah. Muat ulang lalu coba lagi.', 409);
+  const rutin = JSON.parse(hasil.rutin);
+  return balas({ ok: true, id: rutin.id, rutin });
+}
+
+function tanggalSimpanRutinValid(tanggal) {
+  return typeof tanggal === 'string' && /^[1-9]\d{3}-/.test(tanggal) && !!bacaTanggalRutin(tanggal);
+}
+
+/** Setelah pembayaran pertama, next_due_date rutin tetap dikelola oleh jadwal. */
+function siapkanJadwalRutin(isi, lama) {
+  const prediction_mode = isi.prediction_mode === undefined ? (lama?.prediction_mode ?? 'fixed') : isi.prediction_mode;
+  if (!['fixed', 'auto'].includes(prediction_mode)) throw new GalatRutin('Jenis rutin harus tetap atau tidak menentu.');
+  const frequency = isi.frequency === undefined ? (lama?.frequency ?? (prediction_mode === 'auto' ? 'daily' : null)) : isi.frequency;
+  const batasInterval = { daily: 3652058, weekly: 521722, monthly: 119999, yearly: 9999 };
+  if (typeof frequency !== 'string' || !Object.hasOwn(batasInterval, frequency)) throw new GalatRutin('Pilih frekuensi harian, mingguan, bulanan, atau tahunan.');
+  const interval = isi.interval === undefined ? Number(lama?.interval ?? 1) : isi.interval;
+  if (!Number.isSafeInteger(interval) || interval < 1 || interval > batasInterval[frequency]) {
+    throw new GalatRutin('Interval rutin harus bilangan bulat positif dalam rentang kalender.');
+  }
+  const bertarget = frequency === 'monthly' || frequency === 'yearly';
+  const targetLama = lama?.target_day == null ? null : Number(lama.target_day);
+  const target_day = isi.target_day !== undefined ? isi.target_day : (bertarget ? targetLama : null);
+  if (target_day !== null && (!bertarget || !Number.isInteger(target_day) || (target_day !== -1 && (target_day < 1 || target_day > 31)))) {
+    throw new GalatRutin('Tanggal target bulanan atau tahunan harus 1–31, -1 (akhir bulan), atau kosong.');
+  }
+  const jadwal = { frequency, interval, target_day };
+  const tanggalPertama = isi.next_due_date;
+  if (tanggalPertama !== undefined && !tanggalSimpanRutinValid(tanggalPertama)) {
+    throw new GalatRutin('Tanggal jatuh tempo pertama harus tanggal yang sah (YYYY-MM-DD).');
+  }
+  let next_due_date = tanggalPertama ?? lama?.next_due_date ??
+    (prediction_mode === 'auto' ? waktuSekarang().slice(0, 10) : undefined);
+  const berubah = lama && (lama.prediction_mode !== prediction_mode || lama.frequency !== frequency ||
+    Number(lama.interval) !== interval || targetLama !== target_day);
+  if (lama && prediction_mode === 'fixed') {
+    if (berubah && lama.last_paid_date) {
+      const dasar = lama.last_paid_date;
+      if (!tanggalSimpanRutinValid(dasar)) throw new GalatRutin('Tanggal pembayaran terakhir tidak sah.');
+      next_due_date = jadwalBerikutnya(dasar, jadwal);
+    } else if (lama.last_paid_date) {
+      next_due_date = lama.next_due_date;
+    }
+  }
+  if (!tanggalSimpanRutinValid(next_due_date)) throw new GalatRutin('Isi tanggal jatuh tempo pertama yang sah. Periksa juga interval jadwal.');
+  if (prediction_mode === 'fixed' && (!lama || berubah || tanggalPertama !== undefined) &&
+      !tanggalSimpanRutinValid(jadwalBerikutnya(next_due_date, jadwal))) {
+    throw new GalatRutin('Interval menghasilkan tanggal di luar rentang kalender.');
+  }
+  return { prediction_mode, ...jadwal, next_due_date };
+}
+
+/** Pola tersimpan: jurnal utama, lawan transfer opsional, dan penanda pajak dari tag. */
+async function siapkanPolaRutin(env, skema, isi, lama) {
+  const data = lama?.data;
+  const source = idRutinValid(isi.source_fund_id === undefined ? Number(data?.source_fund_id) : isi.source_fund_id, 'Fund sumber');
+  const namaTag = teksRutinValid(isi.tag === undefined ? data?.tag : isi.tag, 'Tag', 80);
+  if (isi.arah !== undefined && !['D', 'K'].includes(isi.arah)) throw new GalatRutin('Arah jurnal harus Debit (D) atau Kredit (K).');
+  const [ada, tag] = await Promise.all([fundAda(env, skema, source), ambilTag(env, skema, namaTag)]);
+  if (!ada) throw new GalatRutin('Fund sumber tidak ditemukan.');
+  if (!tag) throw new GalatRutin('Tag jurnal tidak ditemukan.');
+  const arah = arahJurnal(tag, isi.arah ?? (namaTag === data?.tag ? lama.arah : undefined));
+  const jurnal = await ambilJurnal(env, skema, source, arah);
+  if (!jurnal) throw new GalatRutin(`Jurnal ${arah} untuk fund sumber tidak ditemukan.`);
+
+  const fundLama = data?.transfer_target_fund_id;
+  const tujuan = isi.transfer_target_fund_id === undefined ? (fundLama == null ? null : Number(fundLama)) : isi.transfer_target_fund_id;
+  const tagTujuan = isi.transfer_target_tag === undefined ? (tujuan === null ? null : (data?.transfer_target_tag ?? null)) : isi.transfer_target_tag;
+  let namaTujuan = null;
+  if (tujuan !== null) {
+    idRutinValid(tujuan, 'Fund tujuan');
+    if (source === tujuan) throw new GalatRutin('Fund tujuan harus berbeda dari fund sumber.');
+    if (!(await fundAda(env, skema, tujuan))) throw new GalatRutin('Fund tujuan tidak ditemukan.');
+    const arahLawan = arah === 'D' ? 'K' : 'D';
+    namaTujuan = tagTujuan === null ? 'Transfer' : teksRutinValid(tagTujuan, 'Tag tujuan', 80);
+    const [jurnalTujuan, dataTagTujuan] = await Promise.all([ambilJurnal(env, skema, tujuan, arahLawan), ambilTag(env, skema, namaTujuan)]);
+    if (!dataTagTujuan) throw new GalatRutin('Tag tujuan tidak ditemukan.');
+    if (arahJurnal(dataTagTujuan, arahLawan) !== arahLawan) throw new GalatRutin('Arah tag tujuan harus berlawanan dengan jurnal sumber.');
+    if (!jurnalTujuan) throw new GalatRutin(`Jurnal ${arahLawan} untuk fund tujuan tidak ditemukan.`);
+  } else if (tagTujuan !== null) {
+    throw new GalatRutin('Pilih fund tujuan untuk memakai tag tujuan.');
+  }
+  return {
+    source_fund_id: bulat(source), journal_id: bulat(jurnal), tag: teks(tag.name),
+    has_tax: Number(tag.has_tax) === 1 ? '1' : '0',
+    transfer_target_fund_id: tujuan === null ? 'NULL' : bulat(tujuan), transfer_target_tag: teks(namaTujuan),
+  };
+}
+
+/** Kolom yang tidak dikirim saat mengubah rutin mempertahankan nilai yang ada. */
+async function aksiRutinSimpan(env, skema, isi) {
+  const lama = isi.id === undefined ? null : await ambilRutin(env, skema, idRutinValid(isi.id, 'ID rutin'));
+  const data = lama?.data;
+  if (data && (Number(data.is_active) !== 1 || data.deleted_at !== null)) {
+    throw new GalatRutin('Aktifkan kembali rutin sebelum mengubahnya.');
+  }
+  const name = teksRutinValid(isi.name === undefined ? data?.name : isi.name, 'Nama rutin', 300);
+  const amount = isi.amount === undefined ? Number(data?.amount) : isi.amount;
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > 1000000000) {
+    throw new GalatRutin('Jumlah harus lebih dari 0 dan paling banyak 1 miliar.');
+  }
+  const qty = isi.qty === undefined ? Number(data?.qty ?? 1) : isi.qty;
+  idRutinValid(qty, 'Kuantitas');
+  const pengingatLama = data?.remind_before_days ?? null;
+  const pengingat = isi.remind_before_days === undefined ? (lama ? pengingatLama : 0) : isi.remind_before_days;
+  if (!(Number.isInteger(pengingat) && pengingat >= 0 && pengingat <= 3) && !(lama && pengingat === pengingatLama)) {
+    throw new GalatRutin('Pengingat harus 0 (tanpa pengingat), 1, 2, atau 3 hari.');
+  }
+  const price_mode = isi.price_mode === undefined ? (data?.price_mode ?? 'per_unit') : isi.price_mode;
+  if (!['per_unit', 'total'].includes(price_mode)) throw new GalatRutin('Pilih jumlah per unit atau jumlah total.');
+  if ((price_mode === 'total' ? amount : amount * qty) > 1000000000) throw new GalatRutin('Jumlah total paling banyak 1 miliar.');
+  const jadwal = siapkanJadwalRutin(isi, data);
+  const ubahPola = !lama || ['source_fund_id', 'tag', 'arah', 'transfer_target_fund_id', 'transfer_target_tag'].some(k => Object.hasOwn(isi, k));
+  const nilai = {
+    name: teks(name), amount: angka(amount), qty: bulat(qty), price_mode: teks(price_mode),
+    ...(ubahPola ? await siapkanPolaRutin(env, skema, isi, lama) : {}),
+    prediction_mode: teks(jadwal.prediction_mode), frequency: teks(jadwal.frequency), interval: bulat(jadwal.interval),
+    target_day: jadwal.target_day === null ? 'NULL' : bulat(jadwal.target_day), next_due_date: teks(jadwal.next_due_date),
+    remind_before_days: pengingat === null ? 'NULL' : bulat(pengingat),
+  };
+  if (!lama) nilai.created_at = teks(waktuSekarang());
+  return tulisRutinDenganAudit(env, skema, lama ? 'UPDATE' : 'CREATE', nilai, lama);
+}
+
+/** Nonaktif secara default; aktif: true memulihkan baris yang sama. */
+async function aksiRutinNonaktif(env, skema, isi) {
+  const id = idRutinValid(isi.id, 'ID rutin');
+  const aktif = isi.aktif === undefined ? false : isi.aktif;
+  if (typeof aktif !== 'boolean') throw new GalatRutin('Status aktif harus true atau false.');
+  const lama = await ambilRutin(env, skema, id);
+  if (Number(lama.data.is_active) === Number(aktif) && (lama.data.deleted_at === null) === aktif) {
+    return balas({ ok: true, id, rutin: lama.data });
+  }
+  return tulisRutinDenganAudit(env, skema, aktif ? 'RESTORE' : 'DELETE', {
+    is_active: aktif ? '1' : '0', deleted_at: aktif ? 'NULL' : teks(lama.data.deleted_at ?? waktuSekarang()),
+  }, lama);
 }
 
 /** SQL memakai WMA yang sama untuk menghitung lencana lintas halaman tanpa mengirim semua riwayat. */
