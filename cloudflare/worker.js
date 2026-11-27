@@ -8,7 +8,7 @@
    • Setiap tulis WAJIB tercatat di audit_log (aturan C6 rollback).
 
    BACA  : bulan · dashboard · fund · tag · snapshot · transaksi · saldo
-           · ringkasan · riwayat · hutang (belum lunas untuk Reimburse)
+           · ringkasan · riwayat · hutang (belum lunas untuk Reimburse) · rutin
    TULIS : catat (1 atau banyak jurnal) · ubah · batalkan · pulihkan
            · bukaBulan (siapkan saldo awal bulan baru)
    ============================================================ */
@@ -1042,7 +1042,7 @@ export default {
     let isi;
     try { isi = JSON.parse(teksIsi); } catch (e) { return balas({ ok: false, error: "Bukan JSON" }, 400); }
 
-    if (!env.PIN || isi.pin !== env.PIN) return balas({ ok: false, error: "PIN salah" }, 401);
+    if (!env.PIN || isi?.pin !== env.PIN) return balas({ ok: false, error: "PIN salah" }, 401);
 
     const skema = skemaValid(env);
     if (!skema) return balas({ ok: false, error: "Konfigurasi skema salah" }, 500);
@@ -1062,6 +1062,7 @@ export default {
         case "saldo":      return await aksiSaldo(env, skema, isi);
         case "ringkasan":  return await aksiRingkasan(env, skema, isi);
         case "riwayat":    return await aksiRiwayat(env, skema, isi);
+        case "rutin":      return await aksiRutin(env, skema, isi);
         case "hutang":     return balas({ ok: true, data: (await daftarHutang(env, skema)).filter((h) => h.status !== "lunas") });
 
         case "catat":      return await aksiCatat(env, skema, isi);
@@ -1077,3 +1078,190 @@ export default {
     }
   }
 };
+
+/* Rutin — salinan aturan server/core/rutin.ts dan kalender periode.ts. */
+const SLOT_BELAJAR = 5;
+const MIN_PEMBELIAN = 3;
+
+function bacaTanggal(t) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(t));
+  if (!m) return null;
+  const [, tahun, bulan, hari] = m.map(Number);
+  if (bulan < 1 || bulan > 12 || hari < 1 || hari > 31) return null;
+  return { tahun, bulan, hari };
+}
+
+function jumlahHari(tahun, bulan) {
+  return new Date(tahun, bulan, 0).getDate();
+}
+
+function targetKeTanggal(tahun, bulan, targetDay) {
+  const maks = jumlahHari(tahun, bulan);
+  const hari = targetDay == null || targetDay === -1 ? maks : Math.min(Math.max(targetDay, 1), maks);
+  return `${tahun}-${String(bulan).padStart(2, '0')}-${String(hari).padStart(2, '0')}`;
+}
+
+function selisihHari(dari, sampai) {
+  const a = bacaTanggal(dari);
+  const b = bacaTanggal(sampai);
+  if (!a || !b) return 0;
+  const t1 = Date.UTC(a.tahun, a.bulan - 1, a.hari);
+  const t2 = Date.UTC(b.tahun, b.bulan - 1, b.hari);
+  return Math.round((t2 - t1) / 86400000);
+}
+
+function bacaTanggalRutin(tanggal) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return null;
+  const bagian = bacaTanggal(tanggal);
+  return bagian && bagian.hari <= jumlahHari(bagian.tahun, bagian.bulan) ? bagian : null;
+}
+
+function jarakValid(hari) {
+  return Number.isInteger(hari) && hari > 0 && hari < 365;
+}
+
+function tambahHari(tanggal, hari) {
+  const hasil = new Date(`${tanggal}T00:00:00Z`);
+  hasil.setUTCDate(hasil.getUTCDate() + hari);
+  return hasil.toISOString().split('T', 1)[0];
+}
+
+// Dipakai oleh perintah bayar pada tahap berikutnya.
+function jadwalBerikutnya(jatuhTempo, jadwal) {
+  const { frequency, interval, target_day } = jadwal;
+  if (!Number.isSafeInteger(interval) || interval < 1) throw new RangeError('Interval rutin harus bilangan bulat positif.');
+  const tanggal = bacaTanggalRutin(jatuhTempo);
+  if (!tanggal) throw new RangeError('Tanggal jatuh tempo rutin tidak valid.');
+  if (frequency === 'daily' || frequency === 'weekly') {
+    return tambahHari(jatuhTempo, interval * (frequency === 'weekly' ? 7 : 1));
+  }
+  const bulanTujuan = tanggal.bulan - 1 + interval * (frequency === 'yearly' ? 12 : 1);
+  return targetKeTanggal(tanggal.tahun + Math.floor(bulanTujuan / 12), bulanTujuan % 12 + 1, target_day);
+}
+
+function rataRataBerbobot(jarak) {
+  let jumlahBerbobot = 0;
+  let jumlahBobot = 0;
+  let bobot = 0;
+  for (const hari of jarak) {
+    if (!jarakValid(hari)) continue;
+    bobot++;
+    jumlahBobot += bobot;
+    jumlahBerbobot += hari * bobot;
+  }
+  return jumlahBobot === 0 ? null : Math.round(jumlahBerbobot / jumlahBobot);
+}
+
+function perkiraanWMA(riwayat) {
+  if (riwayat.length < MIN_PEMBELIAN) {
+    return { status: 'belajar', jumlahPembelian: riwayat.length, minimumPembelian: MIN_PEMBELIAN, tanggalBerikutnya: null };
+  }
+  const slot = [...riwayat].sort().slice(-SLOT_BELAJAR);
+  const jarak = [];
+  let sebelumnya;
+  for (const tanggal of slot) {
+    if (sebelumnya !== undefined) jarak.push(selisihHari(sebelumnya, tanggal));
+    sebelumnya = tanggal;
+  }
+  const jarakHari = rataRataBerbobot(jarak);
+  if (jarakHari === null || sebelumnya === undefined) return { status: 'tanpa-jarak', tanggalBerikutnya: null };
+  return { status: 'siap', jarakHari, tanggalBerikutnya: tambahHari(sebelumnya, jarakHari) };
+}
+
+function statusAlarm(hariIni, tanggal, pengingatHari) {
+  if (tanggal === null || !bacaTanggalRutin(tanggal) || !bacaTanggalRutin(hariIni)) return 'akan';
+  const sisa = selisihHari(hariIni, tanggal);
+  if (sisa <= 0) return 'perlu';
+  return pengingatHari !== null && pengingatHari > 0 && sisa <= pengingatHari ? 'pengingat' : 'akan';
+}
+
+/** SQL memakai WMA yang sama untuk menghitung lencana lintas halaman tanpa mengirim semua riwayat. */
+async function aksiRutin(env, skema, isi) {
+  const nomor = isi.halaman === undefined ? 1 : isi.halaman;
+  const batas = isi.batas === undefined ? 50 : isi.batas;
+  if (!Number.isSafeInteger(nomor) || nomor < 1 || nomor > 10000
+    || !Number.isSafeInteger(batas) || batas < 1 || batas > 100) {
+    return balas({ ok: false, error: 'Halaman harus 1–10000 dan batas harus 1–100.' }, 400);
+  }
+  const hariIni = waktuSekarang().slice(0, 10); // Asia/Jakarta (WIB)
+  const offset = (nomor - 1) * batas;
+  const baris = await jalankanSQL(env, `
+    WITH aktif AS (
+      SELECT id, prediction_mode, next_due_date, remind_before_days
+      FROM ${skema}.recurring WHERE is_active = 1 AND deleted_at IS NULL
+    ), tetap AS (
+      SELECT id, next_due_date,
+        CASE WHEN next_due_date ~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
+          AND LEFT(next_due_date, 4) <> '0000'
+          THEN MAKE_DATE(LEFT(next_due_date, 4)::int, SUBSTRING(next_due_date, 6, 2)::int, 1)
+            + (RIGHT(next_due_date, 2)::int - 1)
+        END AS tanggal
+      FROM aktif WHERE prediction_mode IS DISTINCT FROM 'auto'
+    ), riwayat AS (
+      SELECT a.id, h.* FROM aktif a
+      CROSS JOIN LATERAL (
+        SELECT id AS event_id, purchase_date, interval_days,
+          purchase_date - LAG(purchase_date) OVER (ORDER BY purchase_date, id) AS jarak
+        FROM (
+          SELECT id, purchase_date, interval_days FROM ${skema}.recurring_events
+          WHERE recurring_id = a.id AND voided_at IS NULL
+          ORDER BY purchase_date DESC, id DESC LIMIT ${bulat(SLOT_BELAJAR)}
+        ) slot
+      ) h
+      WHERE a.prediction_mode = 'auto'
+    ), jarak_valid AS (
+      SELECT id, jarak, ROW_NUMBER() OVER (PARTITION BY id ORDER BY purchase_date, event_id) AS bobot
+      FROM riwayat WHERE jarak > 0 AND jarak < 365
+    ), wma AS (
+      SELECT id, ROUND(SUM(jarak * bobot)::numeric / SUM(bobot))::int AS hari
+      FROM jarak_valid GROUP BY id
+    ), slot_rutin AS (
+      SELECT id, JSON_AGG(TO_CHAR(purchase_date, 'YYYY-MM-DD') ORDER BY purchase_date, event_id) AS tanggal,
+        COUNT(*) AS pembelian, MAX(purchase_date) AS beli_terakhir,
+        (ARRAY_AGG(interval_days ORDER BY purchase_date DESC, event_id DESC))[1] AS jarak_tersimpan
+      FROM riwayat GROUP BY id
+    ), kandidat AS (
+      SELECT a.id, a.remind_before_days, s.tanggal, s.jarak_tersimpan,
+        CASE WHEN a.prediction_mode = 'auto' THEN
+          CASE WHEN s.pembelian >= ${bulat(MIN_PEMBELIAN)} THEN s.beli_terakhir + COALESCE(s.jarak_tersimpan, w.hari) END
+        WHEN TO_CHAR(t.tanggal, 'YYYY-MM-DD') = t.next_due_date THEN t.tanggal
+        END AS jatuh_tempo
+      FROM aktif a LEFT JOIN slot_rutin s USING (id) LEFT JOIN wma w USING (id)
+      LEFT JOIN tetap t USING (id)
+    ), ringkas AS (
+      SELECT COUNT(*) AS total, COUNT(*) FILTER (
+        WHERE jatuh_tempo - ${teks(hariIni)}::date <= GREATEST(COALESCE(remind_before_days, 0), 0)
+      ) AS jumlah_alarm FROM kandidat
+    ), halaman AS (
+      SELECT id, tanggal, jarak_tersimpan FROM kandidat ORDER BY id LIMIT ${bulat(batas)} OFFSET ${bulat(offset)}
+    )
+    SELECT ringkas.total, ringkas.jumlah_alarm, halaman.tanggal, halaman.jarak_tersimpan, ROW_TO_JSON(r) AS rutin
+    FROM ringkas LEFT JOIN halaman ON true LEFT JOIN ${skema}.recurring r ON r.id = halaman.id
+    ORDER BY halaman.id`);
+
+  const bacaJSON = (nilai) => typeof nilai === 'string' ? JSON.parse(nilai) : nilai;
+  const item = baris.flatMap((x) => {
+    const rutin = bacaJSON(x.rutin);
+    if (rutin == null) return [];
+    const riwayat = bacaJSON(x.tanggal) ?? [];
+    let perkiraan = rutin.prediction_mode === 'auto' ? perkiraanWMA(riwayat) : null;
+    // Jika hasil toleransi sudah disimpan pada pembelian terbaru, pertahankan intervalnya.
+    const jarakHari = Number(x.jarak_tersimpan);
+    if (perkiraan && perkiraan.status !== 'belajar' && jarakValid(jarakHari)) {
+      perkiraan = { status: 'siap', jarakHari, tanggalBerikutnya: tambahHari(riwayat.at(-1), jarakHari) };
+    }
+    const kandidat = perkiraan ? perkiraan.tanggalBerikutnya : rutin.next_due_date;
+    const tanggal = bacaTanggalRutin(kandidat) ? kandidat : null;
+    return [{
+      ...rutin, tanggal, status: statusAlarm(hariIni, tanggal, rutin.remind_before_days),
+      sisaHari: tanggal === null ? null : selisihHari(hariIni, tanggal), perkiraan,
+      keterangan: perkiraan?.status === 'belajar'
+        ? `Sedang belajar (${perkiraan.jumlahPembelian}/${perkiraan.minimumPembelian})` : null,
+    }];
+  });
+  const total = Number(baris[0]?.total ?? 0);
+  return balas({
+    ok: true, item, jumlahAlarm: Number(baris[0]?.jumlah_alarm ?? 0),
+    halaman: { nomor, batas, total, berikutnya: offset + batas < total ? nomor + 1 : null },
+  });
+}
