@@ -1,4 +1,6 @@
 /* Sisipan layar cloud Rutin. Penanda memungkinkan pembaruan tanpa menulis ulang layar lain. */
+const { FORM_RUTIN, GAYA_FORM_RUTIN, SKRIP_FORM_RUTIN } = require('./form-rutin.cjs');
+
 function sisipRutin(html) {
   let hasil = html.replace(/<!-- mulai:cloud-rutin -->[\s\S]*?<!-- akhir:cloud-rutin -->|\/\* mulai:cloud-rutin \*\/[\s\S]*?\/\* akhir:cloud-rutin \*\//g, '');
   function sebelum(penanda, tambahan, markup = false) {
@@ -19,6 +21,7 @@ function sisipRutin(html) {
 `, true);
   sebelum('<nav class="tabs" id="tabs" hidden>', `
 <main class="body" id="pgRutin" aria-label="Rutin" hidden>
+${FORM_RUTIN}
   <div id="rutinIsi"></div>
 </main>
 `, true);
@@ -33,6 +36,7 @@ function sisipRutin(html) {
 .rutin-kosong{margin:0;color:var(--text2);font-size:.83rem}
 .rutin-halaman{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:16px 0}
 #pgRutin .btn-kecil{min-height:44px}
+${GAYA_FORM_RUTIN}
 </style>
 `, true);
   sebelum("  'Bahasa':'Language','Daftar Istilah':'Glossary','Tentang':'About',", `
@@ -58,10 +62,12 @@ function sisipRutin(html) {
   sebelum("  else if (layar === 'riwayat') gbrRiwayat();", `
   else if (layar === 'rutin') gbrRutin();
 `);
+  // Sisipkan parameter juga saat membangun ulang dari halaman publik yang lebih lama.
+  sebelum(/(?<=function muatDariServer\()(?=\) \{)/g, 'nomorRutin');
   sebelum(/    gambarUlang\(\);(?=\r?\n    return true;)/g, `
-    muatRutin(1);
+    muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
 `);
-  sebelum("var layar = 'dash';", BLOK_RUTIN);
+  sebelum("var layar = 'dash';", BLOK_RUTIN + SKRIP_FORM_RUTIN);
   return hasil;
 }
 
@@ -140,9 +146,13 @@ function kartuRutin(r) {
   var alarm = Number(r.remind_before_days);
   rinci.push(alarm > 0 ? t('Alarm') + ' H-' + alarm : t('Tanpa alarm'));
   var jumlah = Number(r.amount) * (r.price_mode === 'total' ? 1 : Number(r.qty == null ? 1 : r.qty));
-  return '<li class="card rutin-item"><strong>' + esc(r.name) + '</strong><b class="mono">' +
-    (Number.isFinite(jumlah) ? 'Rp ' + rp2(jumlah) : '—') + '</b><div class="rutin-rinci">' +
-    rinci.join(' · ') + '</div></li>';
+  var id = Number(r.id);
+  var nama = esc(r.name);
+  return '<li class="card rutin-item"><button type="button" class="rutin-nama" data-rutin-bayar="' + id + '">' +
+    nama + '</button><b class="mono">' + (Number.isFinite(jumlah) ? 'Rp ' + rp2(jumlah) : '—') +
+    '</b><div class="rutin-rinci">' + rinci.join(' · ') + '</div><div class="rutin-aksi">' +
+    '<button type="button" class="btn-kecil" data-rutin-bayar="' + id + '" aria-label="Bayar ' + nama + '">Bayar</button>' +
+    '<button type="button" class="btn-kecil" data-rutin-ubah="' + id + '" aria-label="Ubah ' + nama + '">Ubah</button></div></li>';
 }
 
 function gbrRutin() {

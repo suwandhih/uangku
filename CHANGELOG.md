@@ -6,6 +6,11 @@
 
 ---
 
+## 27 November 2026 — 🆕 Transaksi Rutin
+
+- Buat, ubah, nonaktifkan, dan bayar pengeluaran atau penerimaan berulang dari menu **Rutin**. **Bayar** menyiapkan jurnal yang bisa dikoreksi sebelum **Save**.
+- Pengingat tampil di Rutin dan angka merah di menunya, bukan di Dashboard. Rutin tidak menentu belajar dari maksimal lima tanggal pembelian baru, dengan toleransi dua hari.
+
 ## 22 November 2026 — 📚 RAPIKAN DOKUMEN (tanpa menyentuh kode)
 
 > **Perintah Bapak:** *"pelajari prompt.md rencanakerja.md"* → lalu memilih **rapikan**.

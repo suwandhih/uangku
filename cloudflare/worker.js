@@ -1667,8 +1667,9 @@ async function aksiRutin(env, skema, isi) {
     ), halaman AS (
       SELECT id, tanggal, jarak_tersimpan FROM kandidat ORDER BY id LIMIT ${bulat(batas)} OFFSET ${bulat(offset)}
     )
-    SELECT ringkas.total, ringkas.jumlah_alarm, halaman.tanggal, halaman.jarak_tersimpan, ROW_TO_JSON(r) AS rutin
+    SELECT ringkas.total, ringkas.jumlah_alarm, halaman.tanggal, halaman.jarak_tersimpan, ROW_TO_JSON(r) AS rutin, j.type AS arah
     FROM ringkas LEFT JOIN halaman ON true LEFT JOIN ${skema}.recurring r ON r.id = halaman.id
+    LEFT JOIN ${skema}.journals j ON j.id = r.journal_id
     ORDER BY halaman.id`);
 
   const bacaJSON = (nilai) => typeof nilai === 'string' ? JSON.parse(nilai) : nilai;
@@ -1691,7 +1692,7 @@ async function aksiRutin(env, skema, isi) {
     const kandidat = perkiraan ? perkiraan.tanggalBerikutnya : rutin.next_due_date;
     const tanggal = bacaTanggalRutin(kandidat) ? kandidat : null;
     return [{
-      ...publik, tanggal, status: statusAlarm(hariIni, tanggal, rutin.remind_before_days),
+      ...publik, arah: x.arah, tanggal, status: statusAlarm(hariIni, tanggal, rutin.remind_before_days),
       sisaHari: tanggal === null ? null : selisihHari(hariIni, tanggal), perkiraan,
       keterangan: perkiraan?.status === 'belajar'
         ? `Sedang belajar (${perkiraan.jumlahPembelian}/${perkiraan.minimumPembelian})` : null,

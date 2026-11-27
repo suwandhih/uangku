@@ -2678,6 +2678,16 @@ Sistem lama menghitung WMA **dari tanggal bayar terakhir** setiap kali dibayar �
 
 ---
 
+### 18.8 Implementasi Rutin — 27 November 2026
+
+- Di **Rutin**, pilih **Tambah Rutin** atau **Ubah** untuk mengatur pemasukan/pengeluaran tetap atau tidak menentu, pola jurnal dan pengingat (Tanpa / H-1 / H-2 / H-3). **Nonaktifkan** tidak menghapus transaksi lama.
+- **Bayar** membuka jurnal terisi; koreksi tanggal atau jumlah sebelum menekan **Save**. Daftar dan angka merah diperbarui setelah pembayaran. Dashboard tidak diberi alarm.
+- Perkiraan memakai **5 slot**: maksimal lima tanggal pembelian terakhir, dengan bobot lebih besar untuk jarak terbaru. Perkiraan mulai setelah tiga pembelian. Selisih hingga **2 hari** mempertahankan jarak perkiraan; selisih **lebih dari 2 hari** (termasuk tepat 3) memicu hitung ulang. Ketentuan ini menggantikan ambang lama di catatan tahap R4 di atas.
+- **Mulai dari sekarang**: hanya pembelian baru yang tercatat lewat Rutin dipakai untuk belajar. Pembatalan dan pemulihan transaksi ikut memperbarui riwayat dan perkiraan.
+- Sebelum digunakan di produksi, jalankan migrasi aditif `recurring_events` secara terpisah dan rilis Worker bersama halaman cloud. Tahap ini tidak menjalankan migrasi produksi atau menerbitkan perubahan.
+
+---
+
 ## 📎 LAMPIRAN A — Arsip Diskusi Lama
 
 > Disimpan supaya keputusan lama tidak hilang.
