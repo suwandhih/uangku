@@ -335,7 +335,19 @@ body{
 .err{border:1px solid var(--danger);color:var(--danger);border-radius:var(--rad);
   padding:12px;font-size:12.5px;line-height:1.6}
 </style>
-</head>
+<!-- mulai:cloud-rutin -->
+<style>
+.tabs .rutin-ikon{position:relative}
+#rutinBadge:not([hidden]){position:absolute;inset-block-start:-5px;inset-inline-start:75%;display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:var(--danger);color:var(--bg);font-family:inherit;font-size:11px;font-weight:700;line-height:1}
+#pgRutin h2{margin:16px 0 8px;font-size:1rem;line-height:1.4}
+.rutin-daftar{list-style:none;padding:0;margin:0}
+.rutin-item{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:12px;overflow-wrap:anywhere}
+.rutin-rinci{flex:1 0 100%;color:var(--text2);font-size:.83rem;line-height:1.5}
+.rutin-kosong{margin:0;color:var(--text2);font-size:.83rem}
+.rutin-halaman{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:16px 0}
+#pgRutin .btn-kecil{min-height:44px}
+</style>
+<!-- akhir:cloud-rutin --></head>
 <body>
 
 <!-- DATA — diambil dari server oleh skrip di bawah -->
@@ -378,10 +390,16 @@ body{
   <div id="subIsi"></div>
 </main>
 
-<nav class="tabs" id="tabs" hidden>
+<!-- mulai:cloud-rutin -->
+<main class="body" id="pgRutin" aria-label="Rutin" hidden>
+  <div id="rutinIsi"></div>
+</main>
+<!-- akhir:cloud-rutin --><nav class="tabs" id="tabs" hidden>
   <button data-tab="dash" class="on"><span class="ti">📊</span><span id="tbDash">Dashboard</span></button>
   <button data-tab="tx"><span class="ti">🧾</span><span id="tbTx">Transaksi</span></button>
-  <button data-tab="set"><span class="ti">⚙️</span><span id="tbSet">Pengaturan</span></button>
+<!-- mulai:cloud-rutin -->
+  <button type="button" data-tab="rutin"><span class="ti rutin-ikon" aria-hidden="true">🔁<span id="rutinBadge" hidden></span></span><span id="tbRutin">Rutin</span></button>
+<!-- akhir:cloud-rutin -->  <button data-tab="set"><span class="ti">⚙️</span><span id="tbSet">Pengaturan</span></button>
 </nav>
 
 
@@ -555,7 +573,16 @@ var KAMUS = {
   'Tgl':'Date','Tipe':'Type',
   'Sumber dana (fund)':'Source fund','Tag — menentukan artinya':'Tag — decides the meaning',
   'Daftar Fund':'Fund list','Daftar Tag':'Tag list','Pajak & Bunga':'Tax & Interest',
-  'Bahasa':'Language','Daftar Istilah':'Glossary','Tentang':'About',
+/* mulai:cloud-rutin */
+  'Rutin':'Recurring','Perlu Diproses':'Needs attention','Pengingat':'Reminders','Akan Datang':'Upcoming',
+  'Sedang belajar':'Learning','Tetap':'Fixed','Tidak menentu':'Variable','hari lagi':'days left',
+  'hari lewat':'days overdue','Hari ini':'Today','Alarm':'Reminder','Tanpa alarm':'No reminder',
+  'Tanggal belum tersedia':'No date yet','Perkiraan lama':'Previous estimate',
+  'Memuat rutin…':'Loading recurring items…','Rutin tidak bisa dimuat.':'Could not load recurring items.',
+  'Coba lagi':'Try again','Belum ada rutin aktif.':'No active recurring items.',
+  'Tidak ada di halaman ini.':'None on this page.','Halaman':'Page','Sebelumnya':'Previous','Berikutnya':'Next',
+  'alarm aktif':'active reminders',
+/* akhir:cloud-rutin */  'Bahasa':'Language','Daftar Istilah':'Glossary','Tentang':'About',
   'Bulan Baru':'New month','Bulan terakhir':'Last month','Bulan berikutnya':'Next month',
   'Buka bulan baru':'Open new month','Buka bulan baru?':'Open a new month?',
   'Bulan baru siap':'New month is ready','Bulan itu sudah siap':'That month is already ready',
@@ -776,7 +803,122 @@ var SIAP = false;
    Begitu ada baris dipanggil, keduanya menjadi HITAM (order Bapak 15 Okt 2026). */
 var barisDipilih = 0;
 
-var layar = 'dash';
+/* mulai:cloud-rutin */
+/* Worker menentukan tanggal, status, dan total alarm lintas halaman. */
+var daftarRutin = { hasil: null, gagal: false, nomor: 1, versi: 0, alarm: 0 };
+var BAGIAN_RUTIN = [
+  { status: 'perlu', judul: 'Perlu Diproses', ikon: '🔴' },
+  { status: 'pengingat', judul: 'Pengingat', ikon: '⏰' },
+  { status: 'akan', judul: 'Akan Datang', ikon: '🟢' }
+];
+
+function tampilAlarmRutin() {
+  var lencana = document.getElementById('rutinBadge');
+  var jumlah = daftarRutin.alarm;
+  lencana.hidden = jumlah === 0;
+  lencana.textContent = jumlah > 0 ? String(jumlah) : '';
+  var tombol = lencana.closest('button');
+  if (jumlah > 0) tombol.setAttribute('aria-label', t('Rutin') + ', ' + jumlah + ' ' + t('alarm aktif'));
+  else tombol.removeAttribute('aria-label');
+}
+
+/* Dipanggil juga saat muatDariServer memuat ulang data sesudah jurnal berubah. */
+function muatRutin(nomor) {
+  var versi = ++daftarRutin.versi;
+  daftarRutin.hasil = null;
+  daftarRutin.gagal = false;
+  daftarRutin.nomor = nomor;
+  if (layar === 'rutin') gbrRutin();
+  return panggilServer('rutin', { halaman: nomor, batas: 50 }).then(function (r) {
+    if (versi !== daftarRutin.versi) return;
+    var h = r.halaman;
+    if (!Array.isArray(r.item) || !h || h.nomor !== nomor || !Number.isSafeInteger(h.batas) || h.batas < 1 ||
+        !Number.isSafeInteger(h.total) || h.total < 0 || (h.berikutnya !== null && h.berikutnya !== nomor + 1) ||
+        !Number.isSafeInteger(r.jumlahAlarm) || r.jumlahAlarm < 0) {
+      throw new Error('Data rutin tidak sah');
+    }
+    if (nomor > 1 && (nomor - 1) * h.batas >= h.total) return muatRutin(1);
+    daftarRutin.hasil = r;
+    daftarRutin.alarm = r.jumlahAlarm;
+    tampilAlarmRutin();
+    if (layar === 'rutin') gbrRutin();
+  }).catch(function () {
+    if (versi !== daftarRutin.versi) return;
+    daftarRutin.hasil = null;
+    daftarRutin.gagal = true;
+    if (nomor === 1) { daftarRutin.alarm = 0; tampilAlarmRutin(); }
+    if (layar === 'rutin') gbrRutin();
+  });
+}
+
+function tanggalRutinHTML(iso) {
+  if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  var tanggal = new Date(iso + 'T00:00:00Z');
+  if (!Number.isFinite(tanggal.getTime()) || tanggal.toISOString().slice(0, 10) !== iso) return '';
+  return '<time datetime="' + iso + '">' + esc(tanggal.toLocaleDateString(LANG === 'en' ? 'en-GB' : 'id-ID', {
+    timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
+  })) + '</time>';
+}
+
+function kartuRutin(r) {
+  var belajar = r.perkiraan && r.perkiraan.status === 'belajar';
+  var tanggal = tanggalRutinHTML(r.tanggal);
+  var rinci = [t(r.prediction_mode === 'auto' ? 'Tidak menentu' : 'Tetap')];
+  if (belajar) {
+    rinci.push(t('Sedang belajar') + ' (' + Number(r.perkiraan.jumlahPembelian) + '/' + Number(r.perkiraan.minimumPembelian) + ')');
+    var lama = tanggalRutinHTML(r.next_order_date);
+    if (lama) rinci.push(t('Perkiraan lama') + ': ' + lama);
+  } else {
+    rinci.push(tanggal || t('Tanggal belum tersedia'));
+    if (tanggal && Number.isInteger(r.sisaHari)) {
+      if (r.sisaHari === 0) rinci.push(t('Hari ini'));
+      else rinci.push(Math.abs(r.sisaHari) + ' ' + t(r.sisaHari > 0 ? 'hari lagi' : 'hari lewat'));
+    }
+  }
+  var alarm = Number(r.remind_before_days);
+  rinci.push(alarm > 0 ? t('Alarm') + ' H-' + alarm : t('Tanpa alarm'));
+  var jumlah = Number(r.amount) * (r.price_mode === 'total' ? 1 : Number(r.qty == null ? 1 : r.qty));
+  return '<li class="card rutin-item"><strong>' + esc(r.name) + '</strong><b class="mono">' +
+    (Number.isFinite(jumlah) ? 'Rp ' + rp2(jumlah) : '—') + '</b><div class="rutin-rinci">' +
+    rinci.join(' · ') + '</div></li>';
+}
+
+function gbrRutin() {
+  var wadah = document.getElementById('rutinIsi');
+  var r = daftarRutin.hasil;
+  if (daftarRutin.gagal) {
+    wadah.innerHTML = '<div class="empty" role="alert">' + t('Rutin tidak bisa dimuat.') + '<br>' +
+      '<button type="button" class="btn-kecil" id="rutinCoba">' + t('Coba lagi') + '</button></div>';
+    document.getElementById('rutinCoba').addEventListener('click', function () { muatRutin(daftarRutin.nomor); });
+    return;
+  }
+  if (!r) {
+    wadah.innerHTML = '<div class="empty" role="status">' + t('Memuat rutin…') + '</div>';
+    return;
+  }
+  var h = r.halaman.total === 0 ? '<div class="empty">' + t('Belum ada rutin aktif.') + '</div>' : '';
+  h += BAGIAN_RUTIN.map(function (bagian) {
+    var item = r.item.filter(function (entri) { return entri.status === bagian.status; });
+    return '<section aria-labelledby="rutin-' + bagian.status + '"><h2 id="rutin-' + bagian.status +
+      '"><span aria-hidden="true">' + bagian.ikon + '</span> ' + t(bagian.judul) + '</h2>' +
+      (item.length ? '<ul class="rutin-daftar">' + item.map(kartuRutin).join('') + '</ul>' :
+        '<p class="rutin-kosong">' + t('Tidak ada di halaman ini.') + '</p>') + '</section>';
+  }).join('');
+  if (r.halaman.nomor > 1 || r.halaman.berikutnya !== null) {
+    h += '<div class="rutin-halaman"><button type="button" class="btn-kecil" id="rutinMundur"' +
+      (r.halaman.nomor > 1 ? '' : ' disabled') + '>' + t('Sebelumnya') + '</button><span role="status">' +
+      t('Halaman') + ' ' + Number(r.halaman.nomor) + ' / ' + Math.max(1, Math.ceil(r.halaman.total / r.halaman.batas)) +
+      '</span><button type="button" class="btn-kecil" id="rutinMaju"' +
+      (r.halaman.berikutnya !== null ? '' : ' disabled') + '>' + t('Berikutnya') + '</button></div>';
+  }
+  wadah.innerHTML = h;
+  var mundur = document.getElementById('rutinMundur');
+  var maju = document.getElementById('rutinMaju');
+  if (mundur) mundur.addEventListener('click', function () { muatRutin(r.halaman.nomor - 1); });
+  if (maju) maju.addEventListener('click', function () { muatRutin(r.halaman.berikutnya); });
+}
+
+/* akhir:cloud-rutin */var layar = 'dash';
 var subNama = '';
 var riwayatLayar = [];
 
@@ -798,10 +940,10 @@ var JUDUL = {
 
 function tampil(nama, sub) {
   layar = nama; subNama = sub || '';
-  ['pgDash','pgTx','pgInput','pgSet','pgSub','pgRiwayat'].forEach(function (id) {
+  ['pgDash','pgTx','pgInput','pgSet','pgSub',/* mulai:cloud-rutin */'pgRutin',/* akhir:cloud-rutin */'pgRiwayat'].forEach(function (id) {
     document.getElementById(id).hidden = true;
   });
-  var peta = { dash: 'pgDash', tx: 'pgTx', input: 'pgInput', set: 'pgSet', sub: 'pgSub', riwayat: 'pgRiwayat' };
+  var peta = { dash: 'pgDash', tx: 'pgTx', input: 'pgInput', set: 'pgSet', sub: 'pgSub', /* mulai:cloud-rutin */rutin: 'pgRutin', /* akhir:cloud-rutin */riwayat: 'pgRiwayat' };
   document.getElementById(peta[nama === 'sub' ? 'sub' : nama] || 'pgDash').hidden = false;
 
   document.getElementById('btnBack').hidden = (nama === 'dash');
@@ -812,10 +954,10 @@ function tampil(nama, sub) {
   if (nama !== 'tx') barisDipilih = 0;
   siapkanTombolBaris();
   document.getElementById('title').textContent =
-    (nama === 'sub' ? t(sub) : JUDUL[nama]()) + ' · ' + (B() ? B().labelSingkat : '');
+    /* mulai:cloud-rutin */nama === 'rutin' ? t('Rutin') : /* akhir:cloud-rutin */(nama === 'sub' ? t(sub) : JUDUL[nama]()) + ' · ' + (B() ? B().labelSingkat : '');
   document.querySelectorAll('.tabs button').forEach(function (b) {
     var tb = b.getAttribute('data-tab');
-    b.classList.toggle('on', tb === (nama === 'dash' ? 'dash' : (nama === 'tx' || nama === 'input') ? 'tx' : 'set'));
+    b.classList.toggle('on', tb === (/* mulai:cloud-rutin */nama === 'rutin' ? 'rutin' : /* akhir:cloud-rutin */nama === 'dash' ? 'dash' : (nama === 'tx' || nama === 'input') ? 'tx' : 'set'));
   });
   document.querySelector('.body:not([hidden])').scrollTop = 0;
   gambar();
@@ -1731,7 +1873,11 @@ function hapusTag(id) {
    ============================================================ */
 /* gambar ulang SELURUH layar + kepala + tab bawah (dipakai setelah ganti bahasa) */
 function gambarUlang() {
-  document.getElementById('tbDash').textContent = t('Dashboard');
+/* mulai:cloud-rutin */
+  document.getElementById('tbRutin').textContent = t('Rutin');
+  document.getElementById('pgRutin').setAttribute('aria-label', t('Rutin'));
+  tampilAlarmRutin();
+/* akhir:cloud-rutin */  document.getElementById('tbDash').textContent = t('Dashboard');
   document.getElementById('tbTx').textContent = t('Transaksi');
   document.getElementById('tbSet').textContent = t('Pengaturan');
 
@@ -1742,7 +1888,7 @@ function gambarUlang() {
   document.getElementById('cari').placeholder = t('Cari keterangan…');
   gambarSegUrut();
   document.getElementById('title').textContent =
-    (layar === 'sub' ? t(subNama) : JUDUL[layar]()) + ' · ' + (B() ? B().labelSingkat : '');
+    /* mulai:cloud-rutin */layar === 'rutin' ? t('Rutin') : /* akhir:cloud-rutin */(layar === 'sub' ? t(subNama) : JUDUL[layar]()) + ' · ' + (B() ? B().labelSingkat : '');
   gambar();
 }
 
@@ -1752,7 +1898,9 @@ function gambar() {
   else if (layar === 'input') gbrInput();
   else if (layar === 'set') gbrSet();
   else if (layar === 'sub') gbrSub();
-  else if (layar === 'riwayat') gbrRiwayat();
+/* mulai:cloud-rutin */
+  else if (layar === 'rutin') gbrRutin();
+/* akhir:cloud-rutin */  else if (layar === 'riwayat') gbrRiwayat();
 }
 
 /* ============================================================
@@ -2769,7 +2917,9 @@ function muatDariServer() {
     idxBulan = 0;
     if (!FUND().some(function (f) { return f.nama === fundSaring; })) fundSaring = FUND_AWAL;
     SIAP = true;
-    gambarUlang();
+/* mulai:cloud-rutin */
+    muatRutin(1);
+/* akhir:cloud-rutin */    gambarUlang();
     return true;
   });
 }

@@ -9,14 +9,28 @@
  *       ② tempat simpan: layar "Catat (TES)" localStorage →  kirim ke Worker
  *   • Ditambah: gerbang PIN + tab "Riwayat".
  *
- * Hasil: c:\data\UangKu\uangku-cloud.html
+ * Hasil: uangku-cloud.html di akar proyek.
  *
  * Jalankan: node tools\bangun-cloud.cjs
  */
 const fs = require('fs');
+const path = require('node:path');
+const { sisipRutin } = require('./sisip-rutin.cjs');
 
-const SUMBER = 'c:/data/UangKu/uangku.html';
-const HASIL = 'c:/data/UangKu/uangku-cloud.html';
+const SUMBER = path.join(__dirname, '..', 'uangku.html');
+const HASIL = path.join(__dirname, '..', 'uangku-cloud.html');
+
+/* Checkout cloud tidak berisi templat mandiri berdata. Perbarui hanya sisipan
+   milik Rutin pada HTML cloud yang sudah disanitasi. */
+if (!fs.existsSync(SUMBER)) {
+  const dasar = fs.readFileSync(HASIL, 'utf8');
+  if (!dasar.includes('DATA — diambil dari server') || /<script id="data-uangku"/.test(dasar)) {
+    throw new Error('Salinan dasar bukan halaman cloud tanpa data bawaan');
+  }
+  fs.writeFileSync(HASIL, sisipRutin(dasar), 'utf8');
+  console.log('Halaman cloud diperbarui dari salinan cloud proyek: ' + HASIL);
+  return;
+}
 
 let h = fs.readFileSync(SUMBER, 'utf8');
 /* ⚠️ Normalkan akhir baris ke LF — kalau tidak, pencocokan teks gagal (bug nyata) */
@@ -1666,7 +1680,7 @@ h = h.replace('<title>UangKu</title>', '<title>UangKu</title>');
 /* 5. PASANG KEMBALI SKRIP                                             */
 /* ================================================================== */
 
-h = h.replace('<!-- SKRIP dipasang di bawah -->', skrip);
+h = sisipRutin(h.replace('<!-- SKRIP dipasang di bawah -->', skrip));
 
 fs.writeFileSync(HASIL, h, 'utf8');
 

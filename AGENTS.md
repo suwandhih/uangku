@@ -15,6 +15,7 @@ This file is the primary instruction document the AI agent reads on every turn. 
 
 ## Conventions
 - Foundry Preview serves only `index.html` and `uangku-cloud.html` through `node tools/pratinjau-web.cjs`; do not expose the repository root or the `RAHASIA-JANGAN-DIUNGGAH/` folder through a static file server.
+- `node tools/bangun-cloud.cjs` can rebuild the marked Rutin blocks from the checked-in public cloud page when the private `uangku.html` template is absent. The Rutin overlay is maintained in `tools/sisip-rutin.cjs`.
 - The imported frontend retains its existing live Cloudflare Worker destination. The separate local Worker runs under Wrangler; do not deploy it or point the frontend at live data as part of routine Preview setup.
 - Run the frontend checks with `npm run cek && npm run uji-uang && npm run uji-periode && npm run uji-bunga`.
 
