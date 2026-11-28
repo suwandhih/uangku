@@ -90,6 +90,14 @@ export function jadwalBerikutnya(jatuhTempo: TanggalISO, jadwal: JadwalRutin): T
   return targetKeTanggal(tanggal.tahun + Math.floor(bulanTujuan / 12), bulanTujuan % 12 + 1, target_day);
 }
 
+/** Tanggal transaksi menjadi patokan bulanan, disesuaikan ke akhir bulan bila perlu. */
+export function jadwalDariTransaksi(tanggal: TanggalISO) {
+  const bagian = bacaTanggalRutin(tanggal);
+  if (!bagian) throw new RangeError('Tanggal transaksi tidak valid.');
+  const jadwal = { frequency: 'monthly', interval: 1, target_day: bagian.hari } as const;
+  return { ...jadwal, next_due_date: jadwalBerikutnya(tanggal, jadwal) };
+}
+
 export type HasilBayarTetap =
   | { status: 'lunas'; berikutnya: TanggalISO; selisihHari: number }
   | { status: 'siklus-sudah-lunas' }

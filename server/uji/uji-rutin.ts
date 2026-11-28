@@ -1,7 +1,18 @@
 import { throws } from 'node:assert/strict';
 import { bagian, lapor, sama } from './alat.js';
-import { jadwalBerikutnya, jatuhTempoPertama, normalisasiNama, perkiraanWMA, rataRataBerbobot,
+import { jadwalBerikutnya, jadwalDariTransaksi, jatuhTempoPertama, normalisasiNama, perkiraanWMA, rataRataBerbobot,
   statusAlarm, tanggalDalamTautan, terapkanBayarTetap, terapkanPembelian, type JadwalRutin } from '../core/rutin.js';
+
+bagian('Jadwal bulanan dari transaksi');
+sama('tanggal 5 November → 5 Desember', jadwalDariTransaksi('2026-11-05'),
+  { frequency: 'monthly', interval: 1, target_day: 5, next_due_date: '2026-12-05' });
+sama('tanggal 31 Januari → akhir Februari biasa', jadwalDariTransaksi('2026-01-31'),
+  { frequency: 'monthly', interval: 1, target_day: 31, next_due_date: '2026-02-28' });
+sama('tanggal 31 Januari → akhir Februari kabisat', jadwalDariTransaksi('2028-01-31'),
+  { frequency: 'monthly', interval: 1, target_day: 31, next_due_date: '2028-02-29' });
+sama('tanggal 31 Desember → 31 Januari tahun berikutnya', jadwalDariTransaksi('2026-12-31'),
+  { frequency: 'monthly', interval: 1, target_day: 31, next_due_date: '2027-01-31' });
+throws(() => jadwalDariTransaksi('2026-02-29'), RangeError);
 
 bagian('Jadwal tetap dari jatuh tempo sebelumnya');
 
