@@ -143,6 +143,13 @@ function kartuRutin(r) {
       else rinci.push(Math.abs(r.sisaHari) + ' ' + t(r.sisaHari > 0 ? 'hari lagi' : 'hari lewat'));
     }
   }
+  rinci.push(r.match_key ? 'Keterangan: ' + esc(r.keteranganTertaut || r.match_key) : 'Belum dihubungkan ke nama');
+  var bayar = r.pembayaranTerakhir;
+  var terakhir = tanggalRutinHTML(bayar ? bayar.tanggal : r.last_paid_date);
+  if (terakhir) {
+    var selisih = bayar && bayar.selisih != null ? Number(bayar.selisih) : 0;
+    rinci.push('Terakhir dibayar ' + terakhir + (selisih ? ', ' + (selisih > 0 ? 'terlambat ' : 'lebih awal ') + Math.abs(selisih) + ' hari' : ''));
+  }
   var alarm = Number(r.remind_before_days);
   rinci.push(alarm > 0 ? t('Alarm') + ' H-' + alarm : t('Tanpa alarm'));
   var jumlah = Number(r.amount) * (r.price_mode === 'total' ? 1 : Number(r.qty == null ? 1 : r.qty));

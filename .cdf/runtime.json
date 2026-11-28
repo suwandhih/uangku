@@ -14,10 +14,12 @@
       "commands": {
         "install": "npm install",
         "dev": "node tools/pratinjau-web.cjs",
-        "check": "node --check tools/pratinjau-web.cjs && npm run cek && npm run uji-uang && npm run uji-periode && npm run uji-bunga"
+        "check": "node --check tools/pratinjau-web.cjs && node --check tools/migrasi-rutin-nama.cjs && npm run cek && npm run uji"
       },
       "installRoot": ".",
-      "dependsOn": [],
+      "dependsOn": [
+        "cloudflare-24697b2f"
+      ],
       "references": [],
       "environment": {},
       "requiredEnvironment": [],
@@ -29,7 +31,7 @@
       "autoStart": true,
       "reload": "restart",
       "review": [
-        "Static GitHub Pages frontend. Preview serves only index.html and uangku-cloud.html so repository notes, configuration examples, and private PIN files are not exposed. The imported page still defaults to its live Cloudflare Worker; no real PIN or live-data test is performed during import setup."
+        "Preview serves only public HTML and routes the cloud page to the local Worker. The production Worker URL remains unchanged in the published page."
       ]
     },
     {
@@ -41,15 +43,14 @@
       "profile": "node-24",
       "commands": {
         "install": "export PATH=\"$PWD/node_modules/.bin:$PATH:$CDF_PROJECT_CACHE/wrangler-4.164.0/node_modules/.bin\" WRANGLER_SEND_METRICS=false CLOUDFLARE_INCLUDE_PROCESS_ENV=true; if ! command -v wrangler >/dev/null 2>&1; then npm install --prefix \"$CDF_PROJECT_CACHE/wrangler-4.164.0\" --no-save --package-lock=false wrangler@4.164.0; fi",
-        "dev": "export PATH=\"$PWD/node_modules/.bin:$PATH:$CDF_PROJECT_CACHE/wrangler-4.164.0/node_modules/.bin\" WRANGLER_SEND_METRICS=false CLOUDFLARE_INCLUDE_PROCESS_ENV=true; if ! command -v wrangler >/dev/null 2>&1; then npm install --prefix \"$CDF_PROJECT_CACHE/wrangler-4.164.0\" --no-save --package-lock=false wrangler@4.164.0; fi && wrangler dev --ip 0.0.0.0 --port \"$PORT\"",
-        "check": "node --check worker.js"
+        "dev": "export PATH=\"$PWD/node_modules/.bin:$PATH:$CDF_PROJECT_CACHE/wrangler-4.164.0/node_modules/.bin\" WRANGLER_SEND_METRICS=false CLOUDFLARE_INCLUDE_PROCESS_ENV=false; if ! command -v wrangler >/dev/null 2>&1; then npm install --prefix \"$CDF_PROJECT_CACHE/wrangler-4.164.0\" --no-save --package-lock=false wrangler@4.164.0; fi && wrangler dev --ip 0.0.0.0 --port \"$PORT\" --var LB_API_HOST:http://127.0.0.1:1",
+        "check": "node --check worker.js && npm --prefix .. exec -- wrangler deploy --dry-run --config wrangler.toml"
       },
       "dependsOn": [],
-      "references": [],
-      "environment": {
-        "LB_API_KEY": "LB_API_KEY",
-        "PIN": "PIN"
-      },
+      "references": [
+        "app-7ae45ad1"
+      ],
+      "environment": {},
       "requiredEnvironment": [],
       "serviceEnvironment": {},
       "http": {
@@ -59,7 +60,7 @@
       "autoStart": true,
       "reload": "watch",
       "review": [
-        "Runs locally with Wrangler. LB_API_KEY and PIN come from project settings when supplied; no Cloudflare deployment or live-data request is made by setup."
+        "Runs locally without project secrets. The Layerbase host is overridden to loopback in Preview to prevent access to production data. The production configuration is unchanged."
       ]
     }
   ],

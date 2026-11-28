@@ -13,6 +13,11 @@
            · bukaBulan (siapkan saldo awal bulan baru) · rutinSimpan · rutinNonaktif · rutinBayar
    ============================================================ */
 
+import { bacaTanggalRutin, jarakValid, jatuhTempoPertama, jadwalBerikutnya, MIN_PEMBELIAN,
+  normalisasiNama, perkiraanWMA, SLOT_BELAJAR, statusAlarm, tambahHari, tanggalDalamTautan,
+  terapkanBayarTetap, terapkanPembelian } from '../server/core/rutin.ts';
+import { selisihHari } from '../server/core/periode.ts';
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -115,6 +120,14 @@ function hitungHutang(transactions) {
    JALUR KE LAYERBASE
    ------------------------------------------------------------------ */
 
+class GalatSQL extends Error {
+  constructor(message, status, code) {
+    super(message);
+    this.ditolak = /^(22[0-9A-Z]{3}|23[0-9A-Z]{3}|42[0-9A-Z]{3}|40001|40P01)$/.test(code ?? '') ||
+      (status === 400 && /recurring_events|payment_state|recurring_match_key_aktif/i.test(message));
+  }
+}
+
 async function jalankanSQL(env, sql) {
   const url = env.LB_API_HOST + "/v1/databases/" + env.LB_DB_ID + "/query";
   const r = await fetch(url, {
@@ -126,7 +139,7 @@ async function jalankanSQL(env, sql) {
     body: JSON.stringify({ query: sql })
   });
   const isi = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(isi.error || ("Layerbase " + r.status));
+  if (!r.ok) throw new GalatSQL(isi.error || ('Layerbase ' + r.status), r.status, isi.code);
   return isi.rows || [];
 }
 
@@ -390,7 +403,8 @@ async function aksiCatat(env, skema, isi, pembayaran = null) {
 
   const sekarang = waktuSekarang();
   const grup = pembayaran ? `${AWAL_GRUP_RUTIN}${crypto.randomUUID()}` :
-    isi.grup ? String(isi.grup).slice(0, 60) : `grup:${Date.now()}`;
+    typeof isi.grup === 'string' && isi.grup && !isi.grup.startsWith(AWAL_GRUP_RUTIN)
+      ? isi.grup.slice(0, 60) : `grup:${crypto.randomUUID()}`;
   if (!pembayaran && grup.startsWith(AWAL_GRUP_RUTIN)) {
     return balas({ ok: false, error: 'Grup ini khusus pembayaran rutin.' }, 400);
   }
@@ -398,12 +412,14 @@ async function aksiCatat(env, skema, isi, pembayaran = null) {
     "date, description, amount, source_fund_id, journal_id, qty, tag, has_tax, " +
     "is_historical, is_belanja, loan_id, loan_lunas, notes, created_at, created_by";
 
+  const rutinDiminta = Number.isSafeInteger(isi.dariRutin) && isi.dariRutin > 0 ? isi.dariRutin : null;
+  const qtyCatat = rutinDiminta && Number.isSafeInteger(isi.qty) && isi.qty > 0 ? isi.qty : 1;
   const barisAudit = terpakai.map((t, i) => ({ fund: t.fundId, tag: t.tag.name, arah: t.arah, jumlah: t.jumlah,
     loanId: t.arah === 'D' && t.tag.name === 'Reimburse' ? Number(daftar[i].loanId) : 0 }));
   const nilai = terpakai.map((t, i) => {
     const { loanId } = barisAudit[i];
     return `(${teks(tanggal)}, ${teks(keterangan)}, ${angka(t.jumlah)}, ${bulat(t.fundId)}, ` +
-      `${bulat(t.journalId)}, ${bulat(i === 0 && pembayaran ? pembayaran.qty : 1)}, ${teks(t.tag.name)}, ` +
+      `${bulat(t.journalId)}, ${bulat(i === 0 ? (pembayaran?.qty ?? qtyCatat) : 1)}, ${teks(t.tag.name)}, ` +
       `${bulat(t.tag.has_tax)}, 0, 0, ${loanId ? bulat(loanId) : 'NULL'}::bigint, 0, ${teks(grup)}, ${teks(sekarang)}, 'hp')`;
   });
   const transaksi = `INSERT INTO ${skema}.transactions (${kolom})`;
@@ -414,24 +430,37 @@ async function aksiCatat(env, skema, isi, pembayaran = null) {
       tanggalBerikutnya: pembayaran.hitung.hasil ? pembayaran.hitung.hasil.tanggalBerikutnya : pembayaran.hitung.berikutnya,
       perkiraan: pembayaran.hitung.hasil });
   }
-  const perintah = nilai.map((v) => `${transaksi} VALUES ${v}`);
-  perintah.push(catatRiwayat(skema, 'CREATE', 0, null, audit));
-  await jalankanSekaligus(env, perintah);
-
-  const barisBaru = await jalankanSQL(env,
-    `SELECT id FROM ${skema}.transactions WHERE notes = ${teks(grup)} ORDER BY id`);
-  const idBaru = barisBaru.map((x) => Number(x.id));
-
-  if (idBaru.length) {
-    await jalankanSQL(env,
-      `UPDATE ${skema}.audit_log SET record_id = ${bulat(idBaru[0])} ` +
-      `WHERE record_id = 0 AND action = 'CREATE' AND timestamp = ${teks(sekarang)}`);
+  let rencana = { alasan: null };
+  try {
+    rencana = await rencanaBayarNama(env, skema, keterangan, tanggal, rutinDiminta);
+  } catch {
+    console.warn({ aksi: 'catat', pesan: 'Pencocokan rutin tidak tersedia' });
+    rencana.alasan = 'rutin-tidak-tersedia';
   }
-
-  return balas({
-    ok: true, grup, id: idBaru, jumlahBaris: idBaru.length,
-    baris: terpakai.map((t, i) => ({ id: idBaru[i] || null, fund: t.fundId, tag: t.tag.name, arah: t.arah, jumlah: t.jumlah, loanId: t.arah === "D" && t.tag.name === "Reimburse" ? Number(daftar[i].loanId) : 0 }))
-  });
+  const p = rencana.pembayaran;
+  const cteRutin = p ? `,
+    perubahan AS (${mutasiJadwalBayar(skema, p.rutin, p.dasar, p.hitung,
+      `NOT EXISTS (SELECT 1 FROM ${skema}.recurring_events WHERE journal_group_id = ${teks(grup)})`)}),
+    pembelian AS (${sisipPembelian(skema, p, audit, sekarang)}),
+    audit_beli AS (${auditPembelian(skema, 'CREATE', null, sekarang)}),
+    audit_rutin AS (${auditPerubahanRutin(skema, p.rutin, sekarang)})` : '';
+  const simpan = (pakaiRutin) => jalankanSQL(env, `WITH jurnal AS (${transaksi} VALUES ${nilai.join(', ')} RETURNING id), audit_jurnal AS (
+    ${targetAudit(skema)} SELECT 'hp', 'CREATE', 'transactions', MIN(id), NULL,
+      ${teks(JSON.stringify(audit))}, ${teks(sekarang)} FROM jurnal
+  )${pakaiRutin ? cteRutin : ''} SELECT id${pakaiRutin ? ', EXISTS (SELECT 1 FROM pembelian) AS terhubung' : ''} FROM jurnal ORDER BY id`);
+  let barisBaru;
+  try { barisBaru = await simpan(Boolean(p)); }
+  catch (e) {
+    // Hanya ulang jika basis data mengonfirmasi statement ditolak, bukan ketika respons jaringan hilang.
+    if (!p || !(e instanceof GalatSQL) || !e.ditolak) throw e;
+    barisBaru = await simpan(false);
+    rencana.alasan = 'rutin-tidak-tersedia';
+  }
+  const idBaru = barisBaru.map(x => Number(x.id));
+  const rutin = p && barisBaru[0]?.terhubung ? ringkasBayarNama(p) : null;
+  return balas({ ok: true, grup, id: idBaru, jumlahBaris: idBaru.length,
+    baris: barisAudit.map((b, i) => ({ ...b, id: idBaru[i] })), rutin,
+    alasanRutin: rutin ? null : rencana.alasan ?? (p ? 'bentrok' : null) });
 }
 
 async function aksiUbah(env, skema, isi) {
@@ -455,16 +484,21 @@ async function aksiUbah(env, skema, isi) {
   const loanId = await validasiUbahReimburse(env, skema, isi, t, id);
   const sekarang = waktuSekarang();
 
-  await jalankanSekaligus(env, [
-    `UPDATE ${skema}.transactions SET ` +
+  const ubahJurnal = `UPDATE ${skema}.transactions SET ` +
     `date = ${teks(tanggal)}, description = ${teks(keterangan)}, amount = ${angka(t.jumlah)}, ` +
     `source_fund_id = ${bulat(t.fundId)}, journal_id = ${bulat(t.journalId)}, tag = ${teks(t.tag.name)}, ` +
     `has_tax = ${bulat(t.tag.has_tax)}, loan_id = ${loanId ? bulat(loanId) : "NULL"}, ` +
     `updated_at = ${teks(sekarang)}, updated_by = 'hp' ` +
-    `WHERE id = ${bulat(id)}`,
-    catatRiwayat(skema, "UPDATE", id, lama,
-      { date: tanggal, description: keterangan, amount: t.jumlah, source_fund_id: t.fundId, tag: t.tag.name, arah: t.arah, loanId })
-  ]);
+    `WHERE id = ${bulat(id)}`;
+  if (lama.notes && (normalisasiNama(lama.description) !== normalisasiNama(keterangan) || tanggal !== lama.date)) {
+    const sumber = await ambilAcaraRutin(env, skema, lama.notes);
+    if (sumber) {
+      const hasil = await cocokUlangPembayaran(env, skema, sumber, lama, tanggal, keterangan, ubahJurnal, sekarang);
+      return balas({ ok: true, id, arah: t.arah, tag: t.tag.name, loanId, ...hasil });
+    }
+  }
+  await jalankanSekaligus(env, [ubahJurnal, catatRiwayat(skema, 'UPDATE', id, lama,
+    { date: tanggal, description: keterangan, amount: t.jumlah, source_fund_id: t.fundId, tag: t.tag.name, arah: t.arah, loanId })]);
 
   return balas({ ok: true, id, arah: t.arah, tag: t.tag.name, loanId });
 }
@@ -1084,6 +1118,7 @@ export default {
         case "riwayat":    return await aksiRiwayat(env, skema, isi);
         case "rutin":      return await aksiRutin(env, skema, isi);
         case "rutinSiapkan": return await aksiTulisRutin(env, skema, isi, aksiRutinSiapkan);
+        case "rutinNamaTransaksi": return await aksiTulisRutin(env, skema, isi, aksiRutinNamaTransaksi);
         case "hutang":     return balas({ ok: true, data: (await daftarHutang(env, skema)).filter((h) => h.status !== "lunas") });
 
         case "catat":      return await aksiCatat(env, skema, isi);
@@ -1104,118 +1139,7 @@ export default {
   }
 };
 
-/* Rutin — salinan aturan server/core/rutin.ts dan kalender periode.ts. */
-const SLOT_BELAJAR = 5;
-const MIN_PEMBELIAN = 3;
-const TOLERANSI_HARI = 2;
 const AWAL_GRUP_RUTIN = 'grup:rutin:';
-
-function bacaTanggal(t) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(t));
-  if (!m) return null;
-  const [, tahun, bulan, hari] = m.map(Number);
-  if (bulan < 1 || bulan > 12 || hari < 1 || hari > 31) return null;
-  return { tahun, bulan, hari };
-}
-
-function jumlahHari(tahun, bulan) {
-  return new Date(tahun, bulan, 0).getDate();
-}
-
-function targetKeTanggal(tahun, bulan, targetDay) {
-  const maks = jumlahHari(tahun, bulan);
-  const hari = targetDay == null || targetDay === -1 ? maks : Math.min(Math.max(targetDay, 1), maks);
-  return `${tahun}-${String(bulan).padStart(2, '0')}-${String(hari).padStart(2, '0')}`;
-}
-
-function selisihHari(dari, sampai) {
-  const a = bacaTanggal(dari);
-  const b = bacaTanggal(sampai);
-  if (!a || !b) return 0;
-  const t1 = Date.UTC(a.tahun, a.bulan - 1, a.hari);
-  const t2 = Date.UTC(b.tahun, b.bulan - 1, b.hari);
-  return Math.round((t2 - t1) / 86400000);
-}
-
-function bacaTanggalRutin(tanggal) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return null;
-  const bagian = bacaTanggal(tanggal);
-  return bagian && bagian.hari <= jumlahHari(bagian.tahun, bagian.bulan) ? bagian : null;
-}
-
-function jarakValid(hari) {
-  return Number.isInteger(hari) && hari > 0 && hari < 365;
-}
-
-function tambahHari(tanggal, hari) {
-  const hasil = new Date(`${tanggal}T00:00:00Z`);
-  hasil.setUTCDate(hasil.getUTCDate() + hari);
-  return hasil.toISOString().split('T', 1)[0];
-}
-
-// Dipakai saat mengubah jadwal dan saat membayar rutin.
-function jadwalBerikutnya(jatuhTempo, jadwal) {
-  const { frequency, interval, target_day } = jadwal;
-  if (!Number.isSafeInteger(interval) || interval < 1) throw new RangeError('Interval rutin harus bilangan bulat positif.');
-  const tanggal = bacaTanggalRutin(jatuhTempo);
-  if (!tanggal) throw new RangeError('Tanggal jatuh tempo rutin tidak valid.');
-  if (frequency === 'daily' || frequency === 'weekly') {
-    return tambahHari(jatuhTempo, interval * (frequency === 'weekly' ? 7 : 1));
-  }
-  const bulanTujuan = tanggal.bulan - 1 + interval * (frequency === 'yearly' ? 12 : 1);
-  return targetKeTanggal(tanggal.tahun + Math.floor(bulanTujuan / 12), bulanTujuan % 12 + 1, target_day);
-}
-
-function rataRataBerbobot(jarak) {
-  let jumlahBerbobot = 0;
-  let jumlahBobot = 0;
-  let bobot = 0;
-  for (const hari of jarak) {
-    if (!jarakValid(hari)) continue;
-    bobot++;
-    jumlahBobot += bobot;
-    jumlahBerbobot += hari * bobot;
-  }
-  return jumlahBobot === 0 ? null : Math.round(jumlahBerbobot / jumlahBobot);
-}
-
-function perkiraanWMA(riwayat) {
-  if (riwayat.length < MIN_PEMBELIAN) {
-    return { status: 'belajar', jumlahPembelian: riwayat.length, minimumPembelian: MIN_PEMBELIAN, tanggalBerikutnya: null };
-  }
-  const slot = [...riwayat].sort().slice(-SLOT_BELAJAR);
-  const jarak = [];
-  let sebelumnya;
-  for (const tanggal of slot) {
-    if (sebelumnya !== undefined) jarak.push(selisihHari(sebelumnya, tanggal));
-    sebelumnya = tanggal;
-  }
-  const jarakHari = rataRataBerbobot(jarak);
-  if (jarakHari === null || sebelumnya === undefined) return { status: 'tanpa-jarak', tanggalBerikutnya: null };
-  return { status: 'siap', jarakHari, tanggalBerikutnya: tambahHari(sebelumnya, jarakHari) };
-}
-
-/** Riwayat belum mencakup pembelian yang sedang diterapkan. */
-function terapkanPembelian(riwayat, tanggalBeli, sebelumnya) {
-  const selisih = sebelumnya && bacaTanggalRutin(sebelumnya.tanggalBerikutnya)
-    ? selisihHari(sebelumnya.tanggalBerikutnya, tanggalBeli)
-    : null;
-  if (riwayat.length + 1 >= MIN_PEMBELIAN && sebelumnya && jarakValid(sebelumnya.jarakHari)
-    && selisih !== null && Math.abs(selisih) <= TOLERANSI_HARI) {
-    const jarakHari = sebelumnya.jarakHari;
-    return { status: 'siap', keputusan: 'pertahankan', selisih, jarakHari, tanggalBerikutnya: tambahHari(tanggalBeli, jarakHari) };
-  }
-  const hasil = perkiraanWMA([...riwayat, tanggalBeli]);
-  if (hasil.status === 'belajar') return { ...hasil, keputusan: 'belajar', selisih: null };
-  return { ...hasil, keputusan: 'hitung-ulang', selisih };
-}
-
-function statusAlarm(hariIni, tanggal, pengingatHari) {
-  if (tanggal === null || !bacaTanggalRutin(tanggal) || !bacaTanggalRutin(hariIni)) return 'akan';
-  const sisa = selisihHari(hariIni, tanggal);
-  if (sisa <= 0) return 'perlu';
-  return pengingatHari !== null && pengingatHari > 0 && sisa <= pengingatHari ? 'pengingat' : 'akan';
-}
 
 /* ------------------------------------------------------------------
    RUTIN — TULIS
@@ -1233,6 +1157,12 @@ async function aksiTulisRutin(env, skema, isi, jalankan) {
     return await jalankan(env, skema, isi);
   } catch (e) {
     if (e instanceof GalatRutin) return balas({ ok: false, error: e.message }, e.status);
+    if (String(e.message).includes('recurring_match_key_aktif')) {
+      return balas({ ok: false, error: 'Keterangan ini sudah dipakai rutin aktif lain.' }, 409);
+    }
+    if (isi.aksi === 'rutinNamaTransaksi') {
+      return balas({ ok: false, error: 'Daftar Keterangan tidak dapat dimuat. Coba lagi.' }, 502);
+    }
     const baca = isi.aksi === 'rutinSiapkan';
     console.error({ aksi: isi.aksi, pesan: baca ? 'Penyiapan jurnal rutin gagal' : 'Penyimpanan rutin gagal' });
     return balas({ ok: false, error: baca ? 'Jurnal rutin tidak dapat disiapkan. Coba lagi.' : 'Rutin tidak dapat disimpan. Coba lagi.' }, 502);
@@ -1291,10 +1221,15 @@ function siapkanJadwalRutin(isi, lama) {
   if (!Number.isSafeInteger(interval) || interval < 1 || interval > batasInterval[frequency]) {
     throw new GalatRutin('Interval rutin harus bilangan bulat positif dalam rentang kalender.');
   }
-  const bertarget = frequency === 'monthly' || frequency === 'yearly';
   const targetLama = lama?.target_day == null ? null : Number(lama.target_day);
-  const target_day = isi.target_day !== undefined ? isi.target_day : (bertarget ? targetLama : null);
-  if (target_day !== null && (!bertarget || !Number.isInteger(target_day) || (target_day !== -1 && (target_day < 1 || target_day > 31)))) {
+  const target_day = isi.target_day !== undefined ? isi.target_day : (lama?.frequency === frequency ? targetLama : null);
+  if (frequency === 'weekly') {
+    if (!(Number.isInteger(target_day) && target_day >= 1 && target_day <= 7) &&
+        !(target_day === null && (prediction_mode === 'auto' || (lama?.frequency === 'weekly' && isi.frequency === undefined)))) {
+      throw new GalatRutin('Pilih hari mingguan Senin–Minggu (1–7).');
+    }
+  } else if (target_day !== null && (!['monthly', 'yearly'].includes(frequency) || !Number.isInteger(target_day) ||
+      (target_day !== -1 && (target_day < 1 || target_day > 31)))) {
     throw new GalatRutin('Tanggal target bulanan atau tahunan harus 1–31, -1 (akhir bulan), atau kosong.');
   }
   const jadwal = { frequency, interval, target_day };
@@ -1308,17 +1243,19 @@ function siapkanJadwalRutin(isi, lama) {
     Number(lama.interval) !== interval || targetLama !== target_day);
   if (lama && prediction_mode === 'fixed') {
     if (berubah && lama.last_paid_date) {
-      const dasar = lama.last_paid_date;
-      if (!tanggalSimpanRutinValid(dasar)) throw new GalatRutin('Tanggal pembayaran terakhir tidak sah.');
-      next_due_date = jadwalBerikutnya(dasar, jadwal);
+      const dasar = lama.next_due_date;
+      if (!tanggalSimpanRutinValid(dasar)) throw new GalatRutin('Tanggal jatuh tempo sebelumnya tidak sah.');
+      next_due_date = jatuhTempoPertama(dasar, jadwal);
     } else if (lama.last_paid_date) {
       next_due_date = lama.next_due_date;
     }
   }
   if (!tanggalSimpanRutinValid(next_due_date)) throw new GalatRutin('Isi tanggal jatuh tempo pertama yang sah. Periksa juga interval jadwal.');
-  if (prediction_mode === 'fixed' && (!lama || berubah || tanggalPertama !== undefined) &&
-      !tanggalSimpanRutinValid(jadwalBerikutnya(next_due_date, jadwal))) {
-    throw new GalatRutin('Interval menghasilkan tanggal di luar rentang kalender.');
+  if (prediction_mode === 'fixed' && (!lama || berubah || (tanggalPertama !== undefined && !lama.last_paid_date))) {
+    next_due_date = jatuhTempoPertama(next_due_date, jadwal);
+    if (!tanggalSimpanRutinValid(next_due_date) || !tanggalSimpanRutinValid(jadwalBerikutnya(next_due_date, jadwal))) {
+      throw new GalatRutin('Interval menghasilkan tanggal di luar rentang kalender.');
+    }
   }
   return { prediction_mode, ...jadwal, next_due_date };
 }
@@ -1383,9 +1320,10 @@ async function aksiRutinSimpan(env, skema, isi) {
   if (!['per_unit', 'total'].includes(price_mode)) throw new GalatRutin('Pilih jumlah per unit atau jumlah total.');
   if ((price_mode === 'total' ? amount : amount * qty) > 1000000000) throw new GalatRutin('Jumlah total paling banyak 1 miliar.');
   const jadwal = siapkanJadwalRutin(isi, data);
+  const tautan = await siapkanNamaRutin(env, skema, isi.match_key, data);
   const ubahPola = !lama || ['source_fund_id', 'tag', 'arah', 'transfer_target_fund_id', 'transfer_target_tag'].some(k => Object.hasOwn(isi, k));
   const nilai = {
-    name: teks(name), amount: angka(amount), qty: bulat(qty), price_mode: teks(price_mode),
+    name: teks(name), amount: angka(amount), qty: bulat(qty), price_mode: teks(price_mode), ...tautan,
     ...(ubahPola ? await siapkanPolaRutin(env, skema, isi, lama) : {}),
     prediction_mode: teks(jadwal.prediction_mode), frequency: teks(jadwal.frequency), interval: bulat(jadwal.interval),
     target_day: jadwal.target_day === null ? 'NULL' : bulat(jadwal.target_day), next_due_date: teks(jadwal.next_due_date),
@@ -1398,7 +1336,7 @@ async function aksiRutinSimpan(env, skema, isi) {
     const dasar = data.payment_state;
     if (jadwal.prediction_mode !== 'auto' || data.prediction_mode !== 'auto') {
       nilai.payment_state = teks(JSON.stringify({ epoch: crypto.randomUUID(), dasarJatuhTempo: jadwal.next_due_date,
-        dasarTerakhir: dasar.dasarTerakhir, perkiraan: null })) + '::jsonb';
+        dasarTerakhir: dasar.dasarTerakhir, bayarTerakhir: dasar.bayarTerakhir ?? null, perkiraan: null })) + '::jsonb';
       nilai.next_order_date = 'NULL';
     }
   }
@@ -1441,6 +1379,51 @@ async function lengkapiPajakRutin(env, skema, baris) {
   });
 }
 
+function sqlNamaRutin(kolom) {
+  return `LOWER(BTRIM(REGEXP_REPLACE(${kolom}, '[[:space:]]+', ' ', 'g')))`;
+}
+
+async function namaRutinTerbaru(env, skema, key) {
+  const [nama] = await jalankanSQL(env, `SELECT description AS keterangan FROM ${skema}.transactions
+    WHERE deleted_at IS NULL AND CHAR_LENGTH(description) <= 300 AND ${sqlNamaRutin('description')} = ${teks(key)}
+    ORDER BY date DESC, id DESC LIMIT 1`);
+  return nama;
+}
+
+async function aksiRutinNamaTransaksi(env, skema, isi) {
+  const halaman = isi.halaman === undefined ? 1 : isi.halaman;
+  const batas = isi.batas === undefined ? 20 : isi.batas;
+  const cari = isi.cari === undefined ? '' : isi.cari;
+  const id = isi.id === undefined ? 0 : idRutinValid(isi.id, 'Id rutin');
+  if (!Number.isSafeInteger(halaman) || halaman < 1 || halaman > 10000 ||
+      !Number.isSafeInteger(batas) || batas < 1 || batas > 20 || typeof cari !== 'string' || cari.length > 300 || cari.includes('\0')) {
+    throw new GalatRutin('Pencarian maksimal 300 karakter, halaman 1–10000, dan batas 1–20.');
+  }
+  const nama = sqlNamaRutin('t.description');
+  const item = await jalankanSQL(env, `SELECT DISTINCT ON (${nama}) ${nama} AS match_key,
+    t.description AS keterangan, t.date AS tanggal FROM ${skema}.transactions t
+    WHERE t.deleted_at IS NULL AND ${nama} <> '' AND CHAR_LENGTH(t.description) <= 300
+      AND STRPOS(${nama}, ${sqlNamaRutin(teks(cari))}) > 0
+      AND NOT EXISTS (SELECT 1 FROM ${skema}.recurring r WHERE r.match_key = ${nama}
+        AND r.is_active = 1 AND r.deleted_at IS NULL AND r.id <> ${bulat(id)})
+    ORDER BY ${nama}, t.date DESC, t.id DESC LIMIT ${bulat(batas + 1)} OFFSET ${bulat((halaman - 1) * batas)}`);
+  return balas({ ok: true, item: item.slice(0, batas), berikutnya: halaman < 10000 && item.length > batas ? halaman + 1 : null });
+}
+
+async function siapkanNamaRutin(env, skema, nilai, lama) {
+  if (nilai === undefined || nilai === lama?.match_key) return {};
+  if (nilai === null) return { match_key: 'NULL', match_since: 'NULL' };
+  const teksNama = teksRutinValid(nilai, 'Keterangan tertaut', 300);
+  const [hasil] = await jalankanSQL(env, `SELECT ${sqlNamaRutin(teks(teksNama))} AS key`);
+  const key = hasil?.key;
+  if (key === lama?.match_key) return {};
+  if (!key || !await namaRutinTerbaru(env, skema, key)) throw new GalatRutin('Pilih Keterangan yang ada di daftar transaksi.');
+  const [terpakai] = await jalankanSQL(env, `SELECT id FROM ${skema}.recurring
+    WHERE match_key = ${teks(key)} AND is_active = 1 AND deleted_at IS NULL AND id <> ${bulat(lama?.id ?? 0)}`);
+  if (terpakai) throw new GalatRutin('Keterangan ini sudah dipakai rutin aktif lain.', 409);
+  return { match_key: teks(key), match_since: `${teks(waktuSekarang().slice(0, 10))}::date` };
+}
+
 async function aksiRutinSiapkan(env, skema, isi) {
   const { data, arah } = await ambilRutinAktif(env, skema, isi);
   const qty = idRutinValid(Number(data.qty ?? 1), 'Kuantitas');
@@ -1450,13 +1433,16 @@ async function aksiRutinSiapkan(env, skema, isi) {
     baris.push({ fundId: Number(data.transfer_target_fund_id), tag: data.transfer_target_tag ?? 'Transfer',
       arah: arah === 'D' ? 'K' : 'D', jumlah });
   }
-  return balas({ ok: true, id: data.id, tanggal: waktuSekarang().slice(0, 10), keterangan: data.name, qty,
+  const nama = data.match_key ? await namaRutinTerbaru(env, skema, data.match_key) : null;
+  return balas({ ok: true, id: data.id, tanggal: waktuSekarang().slice(0, 10),
+    keterangan: nama?.keterangan ?? data.match_key ?? data.name, qty, nama: data.name,
     baris: await lengkapiPajakRutin(env, skema, baris) });
 }
 
 async function riwayatBayarRutin(env, skema, id) {
   const [baris] = await jalankanSQL(env, `SELECT JSON_AGG(h ORDER BY h.purchase_date, h.id)::text AS riwayat
-    FROM (SELECT id, TO_CHAR(purchase_date, 'YYYY-MM-DD') AS purchase_date, schedule_epoch
+    FROM (SELECT id, TO_CHAR(purchase_date, 'YYYY-MM-DD') AS purchase_date, schedule_epoch, journal_group_id, deviation_days,
+      TO_CHAR(predicted_date, 'YYYY-MM-DD') AS predicted_date
       FROM ${skema}.recurring_events WHERE recurring_id = ${bulat(id)} AND voided_at IS NULL) h`);
   return JSON.parse(baris?.riwayat ?? '[]');
 }
@@ -1465,6 +1451,7 @@ function putarUlangRutin(data, riwayat, dasar, pembelianBaru = null) {
   const otomatis = data.prediction_mode === 'auto';
   let berikutnya = otomatis ? data.next_due_date : dasar.dasarJatuhTempo;
   let terakhir = dasar.dasarTerakhir;
+  let bayarTerakhir = dasar.bayarTerakhir ?? null;
   let hasil = otomatis ? perkiraanWMA([]) : null;
   let detail = null;
   const slot = [];
@@ -1472,9 +1459,16 @@ function putarUlangRutin(data, riwayat, dasar, pembelianBaru = null) {
     target_day: data.target_day == null ? null : Number(data.target_day) };
   for (const acara of riwayat) {
     const tanggal = acara.purchase_date;
-    terakhir = tanggal;
-    if (!otomatis && acara.schedule_epoch !== dasar.epoch) continue;
     const prediksi = otomatis ? hasil.tanggalBerikutnya : berikutnya;
+    let status = 'lunas';
+    let selisih = prediksi ? selisihHari(prediksi, tanggal) : null;
+    if (!otomatis && acara.schedule_epoch !== dasar.epoch) {
+      if (terakhir == null || tanggal >= terakhir) {
+        terakhir = tanggal;
+        bayarTerakhir = { tanggal, selisih: acara.deviation_days ?? null };
+      }
+      continue;
+    }
     if (otomatis) {
       hasil = terapkanPembelian(slot, tanggal, hasil.status === 'siap' ? hasil : null);
       slot.push(tanggal);
@@ -1484,17 +1478,62 @@ function putarUlangRutin(data, riwayat, dasar, pembelianBaru = null) {
       }
     } else {
       if (!tanggalSimpanRutinValid(berikutnya)) throw new GalatRutin('Tanggal jatuh tempo rutin tidak sah.');
-      berikutnya = jadwalBerikutnya(berikutnya, jadwal);
+      const bayar = acara.journal_group_id?.startsWith(AWAL_GRUP_RUTIN)
+        ? { status: 'lunas', berikutnya: jadwalBerikutnya(berikutnya, jadwal) }
+        : acara.predicted_date === null ? { status: 'siklus-sudah-lunas' }
+          : terapkanBayarTetap(berikutnya, tanggal, jadwal);
+      status = bayar.status;
+      if (status === 'lunas') berikutnya = bayar.berikutnya;
       if (!tanggalSimpanRutinValid(berikutnya)) throw new GalatRutin('Jadwal berikutnya di luar rentang kalender.');
     }
-    if (acara === pembelianBaru) detail = { prediksi, hasil };
+    if (status !== 'di-luar-batas' && (terakhir == null || tanggal >= terakhir)) {
+      terakhir = tanggal;
+      bayarTerakhir = { tanggal, selisih: status === 'lunas' ? selisih : null };
+    }
+    if (acara === pembelianBaru) detail = { prediksi: status === 'lunas' ? prediksi : null, hasil, status,
+      selisih: status === 'lunas' ? selisih : null };
   }
-  return { berikutnya, terakhir, hasil, detail };
+  return { berikutnya, terakhir, hasil, detail, bayarTerakhir };
+}
+
+async function rencanaBayarNama(env, skema, nama, tanggal, diminta = null, acaraLama = null) {
+  if (!normalisasiNama(nama)) return { alasan: diminta ? 'keterangan-berbeda' : null };
+  const namaSQL = sqlNamaRutin(teks(nama));
+  const [baris] = await jalankanSQL(env, `SELECT ROW_TO_JSON(r)::text AS lama FROM ${skema}.recurring r
+    WHERE r.is_active = 1 AND r.deleted_at IS NULL AND (r.match_key = ${namaSQL}
+      ${diminta ? `OR (r.id = ${bulat(diminta)} AND r.match_key IS NULL AND ${sqlNamaRutin('r.name')} = ${namaSQL})` : ''})
+    ORDER BY (r.match_key IS NOT NULL) DESC LIMIT 1`);
+  if (!baris) return { alasan: diminta ? 'keterangan-berbeda' : null };
+  const data = JSON.parse(baris.lama);
+  if (!tanggalDalamTautan(tanggal, data.match_since ?? null)) return { alasan: 'sebelum-tanggal-hubung' };
+  const semua = await riwayatBayarRutin(env, skema, data.id);
+  const riwayat = semua.filter(a => Number(a.id) !== Number(acaraLama?.id));
+  const rutin = { ...baris, data };
+  const dasar = dasarBayarRutin(data, semua.length > 0);
+  const kini = putarUlangRutin(data, riwayat, dasar);
+  const jatuhTempo = kini.hasil ? kini.hasil.tanggalBerikutnya : kini.berikutnya;
+  if (jatuhTempo && selisihHari(jatuhTempo, tanggal) > 45) return { alasan: 'di-luar-batas' };
+  const acara = { purchase_date: tanggal, schedule_epoch: dasar.epoch, id: acaraLama?.id ?? Infinity };
+  if (!kini.hasil && jatuhTempo) {
+    const jadwal = { frequency: data.frequency, interval: Number(data.interval),
+      target_day: data.target_day == null ? null : Number(data.target_day) };
+    if (terapkanBayarTetap(jatuhTempo, tanggal, jadwal).status === 'siklus-sudah-lunas') acara.predicted_date = null;
+  }
+  const hitung = putarUlangRutin(data, susunRiwayatRutin(riwayat, acara), dasar, acara);
+  if (hitung.detail.status === 'di-luar-batas') return { alasan: 'di-luar-batas' };
+  return { pembayaran: { rutin, dasar, hitung }, alasan: null };
+}
+
+function ringkasBayarNama(p) {
+  const { data } = p.rutin;
+  return { id: Number(data.id), nama: data.name, status: p.hitung.hasil?.status ?? p.hitung.detail.status,
+    berikutnya: p.hitung.hasil ? p.hitung.hasil.tanggalBerikutnya : p.hitung.berikutnya,
+    selisihHari: p.hitung.detail.selisih };
 }
 
 function dasarBayarRutin(data, sudahAdaRiwayat) {
   return data.payment_state ?? { epoch: crypto.randomUUID(), dasarJatuhTempo: data.next_due_date,
-    dasarTerakhir: sudahAdaRiwayat ? null : data.last_paid_date };
+    dasarTerakhir: sudahAdaRiwayat ? null : data.last_paid_date, bayarTerakhir: null };
 }
 
 function susunRiwayatRutin(riwayat, acara) {
@@ -1518,7 +1557,7 @@ async function aksiRutinBayar(env, skema, isi) {
   if (jatuhTempo && Math.abs(selisihHari(jatuhTempo, tanggal)) > 45) {
     throw new GalatRutin(`Tanggal ${tanggal} terlalu jauh dari jatuh tempo ${jatuhTempo} (maks. 45 hari).`);
   }
-  const acara = { purchase_date: tanggal, schedule_epoch: dasar.epoch, id: Infinity };
+  const acara = { purchase_date: tanggal, schedule_epoch: dasar.epoch, id: Infinity, journal_group_id: AWAL_GRUP_RUTIN };
   const hitung = putarUlangRutin(data, susunRiwayatRutin(riwayat, acara), dasar, acara);
   // Seperti Catat, hanya simpan baris yang sudah dikonfirmasi, termasuk koreksi pajak.
   return aksiCatat(env, skema, isi, { rutin, dasar, hitung, qty });
@@ -1526,37 +1565,51 @@ async function aksiRutinBayar(env, skema, isi) {
 
 /** Kunci optimistis: bila rutin berubah, CTE penulisan lain tidak mendapat baris. */
 function mutasiJadwalBayar(skema, rutin, dasar, hitung, syarat = 'TRUE') {
-  const state = { ...dasar, versi: crypto.randomUUID(), perkiraan: hitung.hasil };
+  const state = { ...dasar, versi: crypto.randomUUID(), pembayaranTerakhir: hitung.bayarTerakhir, perkiraan: hitung.hasil };
   const perkiraan = hitung.hasil ? hitung.hasil.tanggalBerikutnya : rutin.data.next_order_date;
   return `UPDATE ${skema}.recurring r SET next_due_date = ${teks(hitung.berikutnya)},
     last_paid_date = ${teks(hitung.terakhir)}, next_order_date = ${teks(perkiraan)}, payment_state = ${teks(JSON.stringify(state))}::jsonb
     WHERE r.id = ${bulat(rutin.data.id)} AND TO_JSONB(r) = ${teks(rutin.lama)}::jsonb AND (${syarat}) RETURNING r.*`;
 }
 
-function auditPerubahanRutin(skema, rutin, sekarang) {
+function auditPerubahanRutin(skema, rutin, sekarang, sumber = 'perubahan') {
   return `${targetAudit(skema)} SELECT 'hp', 'UPDATE', 'recurring', id,
-    ${teks(rutin.lama)}, ROW_TO_JSON(perubahan)::text, ${teks(sekarang)} FROM perubahan`;
+    ${teks(rutin.lama)}, ROW_TO_JSON(${sumber})::text, ${teks(sekarang)} FROM ${sumber}`;
+}
+
+function kolomPembelian(pembayaran, tanggal) {
+  const { prediksi, hasil, selisih } = pembayaran.hitung.detail;
+  return {
+    recurring_id: bulat(pembayaran.rutin.data.id), purchase_date: `${teks(tanggal)}::date`,
+    predicted_date: `${teks(prediksi)}::date`, deviation_days: selisih == null ? 'NULL::integer' : bulat(selisih),
+    recalculated: hasil?.keputusan === 'hitung-ulang' ? '1' : '0',
+    interval_days: hasil?.jarakHari == null ? 'NULL::integer' : bulat(hasil.jarakHari),
+    schedule_epoch: teks(pembayaran.dasar.epoch),
+  };
+}
+
+function sisipPembelian(skema, pembayaran, audit, sekarang) {
+  const nilai = { ...kolomPembelian(pembayaran, audit.tanggal), transaction_id: 'MIN(jurnal.id)',
+    journal_group_id: teks(audit.grup), created_at: teks(sekarang) };
+  return `INSERT INTO ${skema}.recurring_events (${Object.keys(nilai).join(', ')})
+    SELECT ${Object.values(nilai).join(', ')} FROM perubahan CROSS JOIN jurnal GROUP BY perubahan.id RETURNING *`;
+}
+
+function auditPembelian(skema, aksi, lama, sekarang) {
+  return `${targetAudit(skema)} SELECT 'hp', ${teks(aksi)}, 'recurring_events', id,
+    ${teks(lama)}, ROW_TO_JSON(pembelian)::text, ${teks(sekarang)} FROM pembelian`;
 }
 
 async function simpanBayarRutin(env, skema, pembayaran, transaksi, kolom, nilai, audit, sekarang) {
   const { rutin, dasar, hitung } = pembayaran;
-  const { prediksi, hasil } = hitung.detail;
-  const intAtauNull = n => n == null ? 'NULL' : bulat(n);
   const baris = await jalankanSQL(env, `WITH perubahan AS (${mutasiJadwalBayar(skema, rutin, dasar, hitung)}),
     jurnal AS (${transaksi} SELECT ${kolom.split(', ').map(k => `v.${k}`).join(', ')}
       FROM perubahan CROSS JOIN (VALUES ${nilai.map((b, i) => `(${i}, ${b.slice(1)}`).join(', ')}) AS v(urutan, ${kolom})
       ORDER BY v.urutan RETURNING id),
-    pembelian AS (INSERT INTO ${skema}.recurring_events
-      (recurring_id, purchase_date, transaction_id, journal_group_id, predicted_date, deviation_days,
-        recalculated, interval_days, created_at, schedule_epoch)
-      SELECT perubahan.id, ${teks(audit.tanggal)}::date, MIN(jurnal.id), ${teks(audit.grup)}, ${teks(prediksi)}::date,
-        ${intAtauNull(hasil?.selisih)}::integer, ${hasil?.keputusan === 'hitung-ulang' ? 1 : 0},
-        ${intAtauNull(hasil?.jarakHari)}::integer, ${teks(sekarang)}, ${teks(dasar.epoch)}
-      FROM perubahan CROSS JOIN jurnal GROUP BY perubahan.id RETURNING *),
+    pembelian AS (${sisipPembelian(skema, pembayaran, audit, sekarang)}),
     audit_jurnal AS (${targetAudit(skema)} SELECT 'hp', 'CREATE', 'transactions', transaction_id, NULL,
       ${teks(JSON.stringify(audit))}, ${teks(sekarang)} FROM pembelian),
-    audit_beli AS (${targetAudit(skema)} SELECT 'hp', 'CREATE', 'recurring_events', id, NULL,
-      ROW_TO_JSON(pembelian)::text, ${teks(sekarang)} FROM pembelian),
+    audit_beli AS (${auditPembelian(skema, 'CREATE', null, sekarang)}),
     audit_rutin AS (${auditPerubahanRutin(skema, rutin, sekarang)})
     SELECT id FROM jurnal ORDER BY id`);
   if (!baris.length) throw new GalatRutin('Rutin baru saja berubah. Muat ulang lalu coba lagi.', 409);
@@ -1567,14 +1620,60 @@ async function ubahPembayaranJikaRutin(env, skema, isi, pulihkan) {
   const id = isi.grup ? null : Number(isi.id);
   const grup = isi.grup ? String(isi.grup) : Number.isSafeInteger(id)
     ? (await ambilTransaksi(env, skema, id))?.notes : null;
-  if (typeof grup !== 'string' || !grup.startsWith(AWAL_GRUP_RUTIN)) return null;
-  return aksiTulisRutin(env, skema, isi, () => ubahPembayaranRutin(env, skema, grup, pulihkan, id));
+  if (typeof grup !== 'string') return null;
+  const sumber = await ambilAcaraRutin(env, skema, grup);
+  if (!sumber) {
+    if (grup.startsWith(AWAL_GRUP_RUTIN)) throw new GalatRutin('Pembelian rutin tidak ditemukan.', 404);
+    return null;
+  }
+  return aksiTulisRutin(env, skema, isi, () => ubahPembayaranRutin(env, skema, grup, pulihkan, id, sumber));
 }
 
-async function ubahPembayaranRutin(env, skema, grup, pulihkan, id) {
+async function ambilAcaraRutin(env, skema, grup) {
   const [sumber] = await jalankanSQL(env, `SELECT ROW_TO_JSON(e)::text AS lama FROM ${skema}.recurring_events e
     WHERE e.journal_group_id = ${teks(grup)}`);
-  if (!sumber) throw new GalatRutin('Pembelian rutin tidak ditemukan.', 404);
+  return sumber;
+}
+
+async function cocokUlangPembayaran(env, skema, sumber, lama, tanggal, nama, ubahJurnal, sekarang) {
+  const acara = JSON.parse(sumber.lama);
+  const { pembayaran: baru, alasan } = await rencanaBayarNama(env, skema, nama, tanggal, null, acara);
+  const jadwal = baru ? [baru] : [];
+  if (Number(baru?.rutin.data.id) !== Number(acara.recurring_id)) {
+    const rutin = await ambilRutin(env, skema, acara.recurring_id);
+    const dasar = dasarBayarRutin(rutin.data, true);
+    const riwayat = (await riwayatBayarRutin(env, skema, acara.recurring_id)).filter(h => Number(h.id) !== Number(acara.id));
+    jadwal.push({ rutin, dasar, hitung: putarUlangRutin(rutin.data, riwayat, dasar) });
+  }
+  const kolom = baru ? { ...kolomPembelian(baru, tanggal), transaction_id: bulat(lama.id) } :
+    { voided_at: teks(sekarang), journal_group_id: 'NULL' };
+  const cekJurnal = `t.id = ${bulat(lama.id)} AND t.deleted_at IS NULL AND t.date = ${teks(lama.date)}
+    AND t.description = ${teks(lama.description)} AND t.notes = ${teks(lama.notes)}
+    AND t.updated_at IS NOT DISTINCT FROM ${teks(lama.updated_at)}`;
+  const kunci = `SELECT r.id FROM ${skema}.recurring r WHERE ${jadwal.map(p =>
+    `(r.id = ${bulat(p.rutin.data.id)} AND TO_JSONB(r) = ${teks(p.rutin.lama)}::jsonb)`).join(' OR ')} ORDER BY r.id FOR UPDATE`;
+  const ubahRutin = jadwal.flatMap((p, i) => [
+    `perubahan${i} AS (${mutasiJadwalBayar(skema, p.rutin, p.dasar, p.hitung, 'EXISTS (SELECT 1 FROM siap)')})`,
+    `audit_rutin${i} AS (${auditPerubahanRutin(skema, p.rutin, sekarang, `perubahan${i}`)})`,
+  ]);
+  const semua = jadwal.map((_, i) => `EXISTS (SELECT 1 FROM perubahan${i})`).join(' AND ');
+  const baris = await jalankanSQL(env, `WITH terkunci AS MATERIALIZED (${kunci}),
+    siap AS (SELECT 1 WHERE (SELECT COUNT(*) FROM terkunci) = ${bulat(jadwal.length)}
+      AND EXISTS (SELECT 1 FROM ${skema}.recurring_events e WHERE e.id = ${bulat(acara.id)} AND TO_JSONB(e) = ${teks(sumber.lama)}::jsonb)
+      AND EXISTS (SELECT 1 FROM ${skema}.transactions t WHERE ${cekJurnal} FOR UPDATE)),
+    ${ubahRutin.join(',\n    ')},
+    pembelian AS (UPDATE ${skema}.recurring_events e SET ${Object.entries(kolom).map(([k,v]) => `${k} = ${v}`).join(', ')}
+      WHERE e.id = ${bulat(acara.id)} AND ${semua} RETURNING e.*),
+    jurnal AS (${ubahJurnal} AND EXISTS (SELECT 1 FROM pembelian) RETURNING *),
+    audit_beli AS (${auditPembelian(skema, 'UPDATE', sumber.lama, sekarang)}),
+    audit_jurnal AS (${targetAudit(skema)} SELECT 'hp', 'UPDATE', 'transactions', id,
+      ${teks(JSON.stringify(lama))}, ROW_TO_JSON(jurnal)::text, ${teks(sekarang)} FROM jurnal)
+    SELECT id FROM jurnal`);
+  if (!baris.length) throw new GalatRutin('Transaksi atau rutin baru saja berubah. Muat ulang lalu coba lagi.', 409);
+  return { rutin: baru ? ringkasBayarNama(baru) : null, alasanRutin: baru ? null : alasan ?? 'keterangan-berbeda' };
+}
+
+async function ubahPembayaranRutin(env, skema, grup, pulihkan, id, sumber) {
   const acara = JSON.parse(sumber.lama);
   if (Boolean(acara.voided_at) !== pulihkan) {
     throw new GalatRutin(pulihkan ? 'Pembayaran rutin tidak sedang dibatalkan.' : 'Pembayaran rutin sudah dibatalkan.');
@@ -1692,7 +1791,8 @@ async function aksiRutin(env, skema, isi) {
     const kandidat = perkiraan ? perkiraan.tanggalBerikutnya : rutin.next_due_date;
     const tanggal = bacaTanggalRutin(kandidat) ? kandidat : null;
     return [{
-      ...publik, arah: x.arah, tanggal, status: statusAlarm(hariIni, tanggal, rutin.remind_before_days),
+      ...publik, arah: x.arah, tanggal, pembayaranTerakhir: state?.pembayaranTerakhir ?? null,
+      status: statusAlarm(hariIni, tanggal, rutin.remind_before_days),
       sisaHari: tanggal === null ? null : selisihHari(hariIni, tanggal), perkiraan,
       keterangan: perkiraan?.status === 'belajar'
         ? `Sedang belajar (${perkiraan.jumlahPembelian}/${perkiraan.minimumPembelian})` : null,

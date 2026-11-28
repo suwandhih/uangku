@@ -40,13 +40,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    const isi = await readFile(path.join(root, namaBerkas));
+    const isi = await readFile(path.join(root, namaBerkas), 'utf8');
+    const halamanLokal = namaBerkas === 'uangku-cloud.html'
+      ? isi.replace('<head>', '<head><meta name="uangku-preview-api" content="/api/uangku">')
+      : isi;
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     });
-    res.end(req.method === "HEAD" ? undefined : isi);
+    res.end(req.method === "HEAD" ? undefined : halamanLokal);
   } catch (error) {
     console.error("Halaman Preview tidak dapat dibaca", { namaBerkas, error });
     res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });

@@ -56,16 +56,23 @@ function kolomJadwalRutin(r, pilihan) {
   var hari = r.id && r.target_day == null ? [['','Akhir bulan (pengaturan lama)']] : [];
   hari.push([-1,'Akhir bulan']);
   for (var i = 1; i <= 31; i++) hari.push([i, String(i)]);
+  var pekan = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'].map(function (nama, i) { return [i + 1, nama]; });
+  if (r.frequency === 'weekly' && r.target_day == null) pekan.unshift(['','Ikuti hari jatuh tempo lama']);
   return '<div class="tl-card">' +
     pilihan('Nama rutin', 'name', r.name, null, 'required maxlength="300" autofocus') +
+    pilihan('Cari Keterangan transaksi', 'cari_nama', '', null, 'type="search" maxlength="300"') +
+    pilihan('Keterangan tertaut', 'match_key', r.match_key || '', [['','Belum dihubungkan']].concat(r.match_key ? [[r.match_key, r.match_key]] : [])) +
+    '<button type="button" class="btn-kecil" id="rutinCari">Cari</button> <button type="button" class="btn-kecil" id="rutinNamaLagi" hidden>Muat lebih banyak</button>' +
+    '<p id="rutinNamaStatus" role="status"></p>' +
     pilihan('Jenis rutin', 'prediction_mode', r.prediction_mode || 'fixed', [['fixed','Tetap'],['auto','Tidak menentu']]) +
     '<div id="rutinJadwal">' +
     pilihan('Frekuensi', 'frequency', r.frequency || 'monthly', [['daily','Harian'],['weekly','Mingguan'],['monthly','Bulanan'],['yearly','Tahunan']]) +
     pilihan('Interval (setiap berapa siklus)', 'interval', r.interval == null ? 1 : r.interval, null, 'type="number" min="1" step="1" required') +
-    pilihan('Tanggal target', 'target_day', r.target_day ?? (r.id ? '' : -1), hari) +
+    pilihan('Hari mingguan', 'hari_mingguan', r.frequency === 'weekly' ? (r.target_day ?? '') : 1, pekan) +
+    pilihan('Tanggal target', 'target_day', r.frequency !== 'weekly' ? (r.target_day ?? (r.id ? '' : -1)) : -1, hari) +
     pilihan(r.last_paid_date ? 'Jatuh tempo berikutnya' : 'Jatuh tempo pertama', 'next_due_date', r.next_due_date, null,
       'type="date" ' + (r.last_paid_date ? 'disabled' : 'required')) +
-    (r.last_paid_date ? '<small>Jika jadwal diubah, jatuh tempo dihitung dari pembayaran terakhir.</small>' : '') +
+    (r.last_paid_date ? '<small>Jika jadwal diubah, penyesuaian dimulai dari jatuh tempo berikutnya.</small>' : '') +
     '</div></div>';
 }
 
@@ -88,19 +95,6 @@ function kolomPolaRutin(r, pilihan) {
     pilihan('Tag tujuan', 'transfer_target_tag', tagTujuan, pilihanRutinLama(tag, tagTujuan), 'required') +
     '<small>Tag Bunga menambahkan baris Pajak bila memenuhi aturan pajak.</small>' +
     pilihan('Pengingat', 'remind_before_days', pengingat, opsiPengingat) + '</div>';
-}
-
-function tampilHasilBayarRutin(r) {
-  var p = r.perkiraan;
-  var tanggal = typeof r.tanggalBerikutnya === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.tanggalBerikutnya)
-    ? r.tanggalBerikutnya.split('-').reverse().join('/') : '';
-  var berikutnya = tanggal ? ' Perkiraan berikutnya: ' + tanggal + '.' : '';
-  if (!p) return 'Transaksi tersimpan.' + (tanggal ? ' Jatuh tempo berikutnya: ' + tanggal + '.' : '');
-  if (p.keputusan === 'belajar') return 'Transaksi tersimpan. Sedang belajar (' + Number(p.jumlahPembelian) + '/' + Number(p.minimumPembelian) + ').';
-  if (p.keputusan === 'pertahankan') {
-    return 'Transaksi tersimpan. Selisih ' + Math.abs(Number(p.selisih)) + ' hari, dalam toleransi.' + berikutnya;
-  }
-  return 'Transaksi tersimpan. Perkiraan dihitung ulang.' + berikutnya;
 }
 
 function pasangFormRutin() {
@@ -136,20 +130,12 @@ function pasangFormRutin() {
     if (sibuk) return;
     pesanGalat('');
     kunci(true);
-    panggilServer(aksi, isi).then(function (r) {
-      var bayar = aksi === 'rutinBayar';
-      kabar.textContent = bayar ? tampilHasilBayarRutin(r) : (aksi === 'rutinSimpan' ? 'Rutin tersimpan.' : 'Rutin dinonaktifkan.');
+    panggilServer(aksi, isi).then(function () {
+      kabar.textContent = aksi === 'rutinSimpan' ? 'Rutin tersimpan.' : 'Rutin dinonaktifkan.';
       kabar.hidden = false;
       kunci(false);
       dialog.close();
-      // Kegagalan menyegarkan tidak boleh dianggap kegagalan menyimpan.
-      if (bayar) {
-        var nomor = daftarRutin.nomor;
-        muatDariServer(nomor).catch(function () {
-          muatRutin(nomor);
-          kabar.append(' Saldo belum berhasil dimuat ulang.');
-        });
-      } else muatRutin(daftarRutin.nomor);
+      muatRutin(daftarRutin.nomor);
     }, function (e) { pesanGalat(e.message); kunci(false); });
   }
 
@@ -160,12 +146,48 @@ function pasangFormRutin() {
     save.hidden = false;
     kolom.querySelector('[name="name"]').focus();
     var el = form.elements;
+    var lagi = document.getElementById('rutinNamaLagi');
+    var statusNama = document.getElementById('rutinNamaStatus');
+    var nomorNama = null, versiNama = 0, cariNama = '';
+    function muatNama(halaman) {
+      var versi = ++versiNama, sesi = generasi;
+      if (halaman === 1) cariNama = el.cari_nama.value;
+      var payload = { cari: cariNama, halaman: halaman, batas: 20 };
+      if (r.id) payload.id = Number(r.id);
+      statusNama.textContent = 'Memuat Keterangan…';
+      lagi.disabled = true;
+      panggilServer('rutinNamaTransaksi', payload).then(function (hasil) {
+        if (versi !== versiNama || sesi !== generasi || !dialog.open) return;
+        var dipilih = el.match_key.value;
+        var label = el.match_key.selectedOptions[0].text;
+        var opsi = halaman === 1 ? [['','Belum dihubungkan']].concat(dipilih ? [[dipilih, label]] : []) :
+          Array.from(el.match_key.options, function (o) { return [o.value, o.text]; });
+        hasil.item.forEach(function (nama) {
+          var labelBaru = nama.keterangan + ' — ' + nama.tanggal;
+          var index = opsi.findIndex(function (o) { return o[0] === nama.match_key; });
+          if (index >= 0) opsi[index][1] = labelBaru;
+          else opsi.push([nama.match_key, labelBaru]);
+        });
+        el.match_key.innerHTML = opsiFormRutin(opsi, dipilih);
+        nomorNama = hasil.berikutnya;
+        lagi.hidden = !nomorNama;
+        statusNama.textContent = hasil.item.length ? '' : 'Tidak ada Keterangan yang cocok.';
+      }).catch(function (e) {
+        if (versi === versiNama && sesi === generasi && dialog.open) statusNama.textContent = e.message;
+      }).finally(function () { if (versi === versiNama && sesi === generasi) lagi.disabled = false; });
+    }
+    document.getElementById('rutinCari').onclick = function () { muatNama(1); };
+    el.cari_nama.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); muatNama(1); } };
+    lagi.onclick = function () { if (nomorNama) muatNama(nomorNama); };
+    muatNama(1);
     function sesuaikan() {
       var tetap = el.prediction_mode.value === 'fixed';
       var target = tetap && ['monthly','yearly'].includes(el.frequency.value);
       document.getElementById('rutinJadwal').hidden = !tetap;
       el.frequency.disabled = el.interval.disabled = !tetap;
       el.next_due_date.disabled = !tetap || Boolean(r.last_paid_date);
+      el.hari_mingguan.disabled = !tetap || el.frequency.value !== 'weekly';
+      el.hari_mingguan.closest('label').hidden = el.hari_mingguan.disabled;
       el.target_day.disabled = !target;
       el.target_day.closest('label').hidden = !target;
       el.transfer_target_tag.disabled = !el.transfer_target_fund_id.value;
@@ -188,7 +210,8 @@ function pasangFormRutin() {
       var tetap = data.get('prediction_mode') === 'fixed';
       var payload = {
         name: data.get('name'), amount: Number(data.get('amount')), qty: Number(data.get('qty')),
-        price_mode: data.get('price_mode'), prediction_mode: data.get('prediction_mode')
+        price_mode: data.get('price_mode'), prediction_mode: data.get('prediction_mode'),
+        match_key: data.get('match_key') || null
       };
       if (!r.id || data.get('remind_before_days') !== polaAwal.get('remind_before_days')) {
         payload.remind_before_days = Number(data.get('remind_before_days'));
@@ -197,7 +220,12 @@ function pasangFormRutin() {
       if (tetap) {
         payload.frequency = data.get('frequency');
         payload.interval = Number(data.get('interval'));
-        payload.target_day = data.get('target_day') ? Number(data.get('target_day')) : null;
+        var target = data.get(payload.frequency === 'weekly' ? 'hari_mingguan' : 'target_day');
+        if (target || r.frequency !== 'weekly' || r.target_day != null || payload.frequency !== 'weekly') {
+          payload.target_day = target ? Number(target) : null;
+        } else {
+          delete payload.frequency;
+        }
         if (data.has('next_due_date') && (!r.id || data.get('next_due_date') !== r.next_due_date)) {
           payload.next_due_date = data.get('next_due_date');
         }
@@ -226,42 +254,26 @@ function pasangFormRutin() {
     }
   }
 
-  function bayar(id) {
-    buka('Bayar Rutin');
-    kolom.onchange = null;
-    kolom.innerHTML = '<p role="status">Menyiapkan jurnal…</p>';
-    var versi = generasi;
-    panggilServer('rutinSiapkan', { id: id }).then(function (r) {
-      if (!dialog.open || versi !== generasi) return;
-      var dana = new Map(FUND().map(function (f) { return [Number(f.id), f.nama]; }));
-      kolom.innerHTML = '<div class="tl-card">' + kontrolRutin('Tanggal transaksi', 'tanggal', r.tanggal, null, 'type="date" required') +
-        kontrolRutin('Keterangan', 'keterangan', r.keterangan, null, 'required maxlength="300"') + '</div>' +
-        r.baris.map(function (b, i) {
-          return '<div class="tl-card"><strong>' + esc(dana.get(Number(b.fundId)) || ('Fund #' + Number(b.fundId))) +
-            ' · ' + esc(b.tag) + ' · ' + (b.arah === 'D' ? 'Masuk' : 'Keluar') + '</strong>' +
-            kontrolRutin('Jumlah baris ' + (i + 1) + ' (Rp)', 'jumlah' + i, b.jumlah, null, 'type="number" min="0" max="1000000000" step="any" required') +
-            (b.auto && b.tag === 'Pajak' ? '<small>Isi 0 bila transaksi ini tidak kena pajak.</small>' : '') + '</div>';
-        }).join('');
-      kirim = function (data) {
-        var baris = r.baris.flatMap(function (b, i) {
-          var jumlah = Number(data.get('jumlah' + i));
-          return b.auto && b.tag === 'Pajak' && jumlah === 0 ? [] : [
-            { fundId: b.fundId, tag: b.tag, arah: b.arah, jumlah: jumlah }
-          ];
-        });
-        if (baris.some(function (b) { return b.jumlah <= 0; })) {
-          pesanGalat('Jumlah setiap baris jurnal harus lebih dari 0.');
-          return;
-        }
-        jalankan('rutinBayar', { id: id, tanggal: data.get('tanggal'), keterangan: data.get('keterangan'), qty: r.qty, baris: baris });
-      };
-      save.hidden = false;
-      kolom.querySelector('input').focus();
-    }).catch(function (e) {
-      if (!dialog.open || versi !== generasi) return;
-      kolom.innerHTML = '';
-      pesanGalat(e.message);
-    });
+  async function bayar(id) {
+    if (sibuk) return;
+    kabar.hidden = true;
+    sibuk = true;
+    var layarAwal = layar;
+    try {
+      var r = await panggilServer('rutinSiapkan', { id: id });
+      if (layar !== layarAwal) return;
+      var baris = r.baris.map(function (b) {
+        var fund = FUND().find(function (f) { return Number(f.id) === Number(b.fundId); });
+        if (!fund) throw new Error('Dompet dari pola Rutin tidak tersedia. Periksa pola di Ubah Rutin.');
+        return { fund: fund.nama, tag: b.tag, arah: b.arah, jml: String(b.jumlah).replace('.', ','), auto: b.auto === true };
+      });
+      formTes = { mode: 'baru', tgl: r.tanggal, ket: r.keterangan, baris: baris,
+        dariRutin: { id: Number(r.id), nama: r.nama, keterangan: r.keterangan, qty: Number(r.qty) } };
+      ke('input');
+    } catch (e) {
+      kabar.textContent = 'Tidak bisa membuka Catat: ' + e.message;
+      kabar.hidden = false;
+    } finally { sibuk = false; }
   }
 
   tutup.onclick = function () { if (!sibuk) dialog.close(); };
@@ -270,10 +282,10 @@ function pasangFormRutin() {
     ev.preventDefault();
     if (kirim && !sibuk) kirim(new FormData(form));
   });
-  document.getElementById('rutinTambah').onclick = function () { ubah({}); };
+  document.getElementById('rutinTambah').onclick = function () { if (!sibuk) ubah({}); };
   document.getElementById('rutinIsi').addEventListener('click', function (ev) {
     var tombol = ev.target.closest('[data-rutin-bayar],[data-rutin-ubah]');
-    if (!tombol || dialog.open) return;
+    if (!tombol || dialog.open || sibuk) return;
     if (tombol.dataset.rutinBayar) return bayar(Number(tombol.dataset.rutinBayar));
     var r = daftarRutin.hasil && daftarRutin.hasil.item.find(function (item) { return Number(item.id) === Number(tombol.dataset.rutinUbah); });
     if (r) ubah(r);

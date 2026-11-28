@@ -14,8 +14,9 @@
     "uji-uang": "tsx server/uji/uji-uang.ts",
     "uji-bunga": "tsx server/uji/uji-bunga.ts",
     "uji-rutin": "tsx server/uji/uji-rutin.ts",
-    "uji": "npm run uji-uang && npm run uji-periode && npm run uji-bunga && npm run uji-saldo && npm run uji-rutin",
-    "deploy": "wrangler deploy",
+    "uji-saldo-lokal": "tsx server/uji/uji-saldo-lokal.ts",
+    "uji": "npm run uji-uang && npm run uji-periode && npm run uji-bunga && npm run uji-saldo-lokal && npm run uji-rutin",
+    "deploy": "wrangler deploy --config cloudflare/wrangler.toml",
     "preview": "wrangler dev"
   },
   "devDependencies": {

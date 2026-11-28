@@ -16,8 +16,9 @@ This file is the primary instruction document the AI agent reads on every turn. 
 ## Conventions
 - Foundry Preview serves only `index.html` and `uangku-cloud.html` through `node tools/pratinjau-web.cjs`; do not expose the repository root or the `RAHASIA-JANGAN-DIUNGGAH/` folder through a static file server.
 - `node tools/bangun-cloud.cjs` can rebuild the marked Rutin blocks from the checked-in public cloud page when the private `uangku.html` template is absent. The Rutin overlay is maintained in `tools/sisip-rutin.cjs`.
-- The imported frontend retains its existing live Cloudflare Worker destination. The separate local Worker runs under Wrangler; do not deploy it or point the frontend at live data as part of routine Preview setup.
-- Run the frontend checks with `npm run cek && npm run uji-uang && npm run uji-periode && npm run uji-bunga`.
+- The published frontend retains its live Cloudflare Worker destination. Foundry Preview uses `/api/uangku` and its local Wrangler Worker has a loopback-only Layerbase host and no production credentials; never connect this Preview to live data.
+- Run `npm run cek && npm run uji` for local checks. `npm run uji-saldo` is a separate read-only comparison that requires the owner's private SQLite copy.
+- Apply the Rutin name-link schema manually before publishing the Worker: `node tools/migrasi-rutin-nama.cjs` prints SQL for the existing Layerbase working schema; it never connects to a database.
 
 ## Maintenance checklist for the agent
 - The runtime auto-injects a fresh `<workspace_map>` every turn — do NOT hand-maintain a file tree here.

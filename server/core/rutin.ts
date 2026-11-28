@@ -29,20 +29,49 @@ export type HasilPembelian =
 
 export type StatusAlarm = 'perlu' | 'pengingat' | 'akan';
 
-function bacaTanggalRutin(tanggal: TanggalISO) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return null;
+export function bacaTanggalRutin(tanggal: unknown) {
+  if (typeof tanggal !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(tanggal)) return null;
   const bagian = bacaTanggal(tanggal);
   return bagian && bagian.hari <= jumlahHari(bagian.tahun, bagian.bulan) ? bagian : null;
 }
 
-function jarakValid(hari: number): boolean {
+export function jarakValid(hari: number): boolean {
   return Number.isInteger(hari) && hari > 0 && hari < 365;
 }
 
-function tambahHari(tanggal: TanggalISO, hari: number): TanggalISO {
+export function tambahHari(tanggal: TanggalISO, hari: number): TanggalISO {
   const hasil = new Date(`${tanggal}T00:00:00Z`);
   hasil.setUTCDate(hasil.getUTCDate() + hari);
   return hasil.toISOString().split('T', 1)[0]!;
+}
+
+export function normalisasiNama(nama: string): string {
+  return nama.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+export function tanggalDalamTautan(tanggal: TanggalISO, sejak: TanggalISO | null): boolean {
+  return sejak === null || tanggal >= sejak;
+}
+
+/** Hari yang dipilih pada pekan yang dimulai Senin. */
+function selisihHariMingguan(tanggal: TanggalISO, target: number): number {
+  if (!Number.isInteger(target) || target < 1 || target > 7) throw new RangeError('Hari mingguan harus 1–7.');
+  const hari = new Date(`${tanggal}T00:00:00Z`).getUTCDay() || 7;
+  return target - hari;
+}
+
+/** Tanggal masukan menjadi batas awal ketika memilih hari mingguan atau tanggal bulanan. */
+export function jatuhTempoPertama(tanggal: TanggalISO, jadwal: JadwalRutin): TanggalISO {
+  const bagian = bacaTanggalRutin(tanggal);
+  if (!bagian) throw new RangeError('Tanggal jatuh tempo rutin tidak valid.');
+  if (jadwal.frequency === 'weekly' && jadwal.target_day !== null) {
+    return tambahHari(tanggal, (selisihHariMingguan(tanggal, jadwal.target_day) + 7) % 7);
+  }
+  if (jadwal.frequency === 'monthly' && jadwal.target_day !== null) {
+    const target = targetKeTanggal(bagian.tahun, bagian.bulan, jadwal.target_day);
+    return target >= tanggal ? target : jadwalBerikutnya(tanggal, { ...jadwal, interval: 1 });
+  }
+  return tanggal;
 }
 
 /** Maju dari jatuh tempo sebelumnya, bukan dari tanggal bayar. */
@@ -51,12 +80,27 @@ export function jadwalBerikutnya(jatuhTempo: TanggalISO, jadwal: JadwalRutin): T
   if (!Number.isSafeInteger(interval) || interval < 1) throw new RangeError('Interval rutin harus bilangan bulat positif.');
   const tanggal = bacaTanggalRutin(jatuhTempo);
   if (!tanggal) throw new RangeError('Tanggal jatuh tempo rutin tidak valid.');
-  if (frequency === 'daily' || frequency === 'weekly') {
-    return tambahHari(jatuhTempo, interval * (frequency === 'weekly' ? 7 : 1));
+  if (frequency === 'daily') return tambahHari(jatuhTempo, interval);
+  if (frequency === 'weekly') {
+    const geser = target_day === null ? 0 : selisihHariMingguan(jatuhTempo, target_day);
+    return tambahHari(jatuhTempo, interval * 7 + geser);
   }
   const bulanTujuan = tanggal.bulan - 1 + interval * (frequency === 'yearly' ? 12 : 1);
   // Target kosong mengikuti perilaku kalender yang sudah ada: akhir bulan.
   return targetKeTanggal(tanggal.tahun + Math.floor(bulanTujuan / 12), bulanTujuan % 12 + 1, target_day);
+}
+
+export type HasilBayarTetap =
+  | { status: 'lunas'; berikutnya: TanggalISO; selisihHari: number }
+  | { status: 'siklus-sudah-lunas' }
+  | { status: 'di-luar-batas' };
+
+export function terapkanBayarTetap(jatuhTempo: TanggalISO, tanggalBayar: TanggalISO, jadwal: JadwalRutin): HasilBayarTetap {
+  const selisih = selisihHari(jatuhTempo, tanggalBayar);
+  const batasAwal = { daily: 0, weekly: 3, monthly: 14, yearly: 182 }[jadwal.frequency] * jadwal.interval;
+  if (selisih > 45) return { status: 'di-luar-batas' };
+  if (selisih < -batasAwal) return { status: 'siklus-sudah-lunas' };
+  return { status: 'lunas', berikutnya: jadwalBerikutnya(jatuhTempo, jadwal), selisihHari: selisih };
 }
 
 /** Bobot naik dari jarak terlama ke terbaru; jarak yang tidak wajar tidak diberi bobot. */

@@ -1,6 +1,7 @@
 import { throws } from 'node:assert/strict';
 import { bagian, lapor, sama } from './alat.js';
-import { jadwalBerikutnya, perkiraanWMA, rataRataBerbobot, statusAlarm, terapkanPembelian } from '../core/rutin.js';
+import { jadwalBerikutnya, jatuhTempoPertama, normalisasiNama, perkiraanWMA, rataRataBerbobot,
+  statusAlarm, tanggalDalamTautan, terapkanBayarTetap, terapkanPembelian, type JadwalRutin } from '../core/rutin.js';
 
 bagian('Jadwal tetap dari jatuh tempo sebelumnya');
 
@@ -88,5 +89,34 @@ sama('belum ada tanggal tidak memunculkan alarm', statusAlarm(hariIni, null, 3),
 
 sama('tanggal kosong tidak menjadi alarm jatuh tempo', statusAlarm(hariIni, '', 3), 'akan');
 sama('pengingat negatif tidak memunculkan pengingat', statusAlarm(hariIni, '2026-09-16', -1), 'akan');
+
+bagian('Pembayaran pengingat tertaut');
+const bulanan: JadwalRutin = { frequency: 'monthly', interval: 1, target_day: 1 };
+const senin: JadwalRutin = { frequency: 'weekly', interval: 1, target_day: 1 };
+const jumat: JadwalRutin = { ...senin, target_day: 5 };
+const bayarTanggalLima = '2026-01-05';
+const terlambat = terapkanBayarTetap('2026-01-01', bayarTanggalLima, bulanan);
+sama('tanggal 5 melunasi tanggal 1; siklus berikutnya tetap tanggal 1', terlambat,
+  { status: 'lunas', berikutnya: '2026-02-01', selisihHari: 4 });
+sama('awal bulan dibayar dua hari lebih awal', terapkanBayarTetap('2026-02-01', '2026-01-30', bulanan),
+  { status: 'lunas', berikutnya: '2026-03-01', selisihHari: -2 });
+sama('catat lagi dalam siklus yang sudah dibayar', terapkanBayarTetap('2026-02-01', '2026-01-06', bulanan),
+  { status: 'siklus-sudah-lunas' });
+sama('Jumat melunasi Senin yang terlewat', terapkanBayarTetap('2026-01-05', '2026-01-09', senin),
+  { status: 'lunas', berikutnya: '2026-01-12', selisihHari: 4 });
+sama('terlambat tiga pekan hanya melunasi satu', terapkanBayarTetap('2026-01-05', '2026-01-26', senin),
+  { status: 'lunas', berikutnya: '2026-01-12', selisihHari: 21 });
+sama('tepat 45 hari masih cocok', terapkanBayarTetap('2026-01-01', '2026-02-15', bulanan).status, 'lunas');
+sama('46 hari tidak cocok', terapkanBayarTetap('2026-01-01', '2026-02-16', bulanan), { status: 'di-luar-batas' });
+sama('hari pertama Jumat pada atau setelah tanggal awal', jatuhTempoPertama('2026-01-10', jumat), '2026-01-16');
+sama('Jumat berikutnya tetap Jumat', jadwalBerikutnya('2026-01-16', jumat), '2026-01-23');
+sama('target 31 dijepit ke 30 April', jadwalBerikutnya('2026-03-31', { ...bulanan, target_day: 31 }), '2026-04-30');
+sama('akhir Februari tahun biasa', jatuhTempoPertama('2026-02-01', { ...bulanan, target_day: -1 }), '2026-02-28');
+sama('akhir Februari tahun kabisat', jatuhTempoPertama('2024-02-01', { ...bulanan, target_day: -1 }), '2024-02-29');
+sama('Tidak menentu memasukkan tanggal 5, bukan tanggal 1', terapkanPembelian(['2026-01-01', '2026-01-03'], bayarTanggalLima, null),
+  { status: 'siap', jarakHari: 2, tanggalBerikutnya: '2026-01-07', keputusan: 'hitung-ulang', selisih: null });
+sama('nama mengabaikan huruf besar dan spasi berturut-turut', normalisasiNama('  Listrik\t PLN  '), 'listrik pln');
+sama('sehari sebelum nama ditautkan tidak dihitung', tanggalDalamTautan('2026-01-04', bayarTanggalLima), false);
+sama('hari nama ditautkan sudah dihitung', tanggalDalamTautan(bayarTanggalLima, bayarTanggalLima), true);
 
 lapor('uji-rutin');

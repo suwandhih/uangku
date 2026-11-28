@@ -21,6 +21,7 @@ const ENV = 'c:/data/UangKu/.env';
 const HOST = 'uangku-plus-pond-pooler.ovh2.cloud.layerbase.dev';
 const SKEMA = 'uangku';
 const { ddlRiwayatRutin } = require('./migrasi-rutin.cjs');
+const { ddlNamaRutin } = require('./migrasi-rutin-nama.cjs');
 const BATAS_PARAM = 60000;
 const ULANG = process.argv.includes('--ulang');
 
@@ -340,6 +341,7 @@ function bacaEnv() {
 
   // Riwayat baru: tidak berasal dari SQLite dan sengaja dimulai kosong.
   await pg.query(ddlRiwayatRutin(SKEMA));
+  await pg.query(ddlNamaRutin(SKEMA));
 
   /* 3b. 🔴 PENTING — setel ulang penomoran otomatis.
         Baris disalin dengan id eksplisit, jadi penomoran PostgreSQL masih di 1
