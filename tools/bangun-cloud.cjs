@@ -75,8 +75,9 @@ const SISIP_KEADAAN = `
    perangkat ini saja. Tampilan TIDAK diubah sama sekali —
    yang berganti hanya dari mana angkanya datang.
    ============================================================ */
+var API_PRATINJAU = document.querySelector('meta[name="uangku-preview-api"]');
 var CLOUD = {
-  pin: (function () { try { return localStorage.getItem('uangku.pin') || ''; } catch (e) { return ''; } })(),
+  pin: (function () { try { return localStorage.getItem(API_PRATINJAU ? 'uangku.preview.pin' : 'uangku.pin') || ''; } catch (e) { return ''; } })(),
   alamat: (function () {
     try { return localStorage.getItem('uangku.alamat') || 'https://uangku-api.suwandhih.workers.dev'; }
     catch (e) { return 'https://uangku-api.suwandhih.workers.dev'; }
@@ -86,6 +87,7 @@ var CLOUD = {
 
 function simpanCloud() {
   try {
+    if (API_PRATINJAU) { localStorage.setItem('uangku.preview.pin', CLOUD.pin); return; }
     localStorage.setItem('uangku.pin', CLOUD.pin);
     localStorage.setItem('uangku.alamat', CLOUD.alamat);
   } catch (e) { /* diam */ }
@@ -95,7 +97,7 @@ function simpanCloud() {
 function panggilServer(aksi, tambahan) {
   var isi = { pin: CLOUD.pin, aksi: aksi };
   if (tambahan) { for (var k in tambahan) { if (tambahan.hasOwnProperty(k)) isi[k] = tambahan[k]; } }
-  return fetch(CLOUD.alamat, {
+  return fetch(API_PRATINJAU ? API_PRATINJAU.content : CLOUD.alamat, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(isi)
@@ -126,6 +128,12 @@ var riwayatLayar = [];`;
 if (!h.includes('4b. JALUR SERVER') && !skrip.includes('var layar = \'dash\';')) throw new Error('penanda keadaan tidak ada');
 skrip = skrip.replace(penandaKeadaan, SISIP_KEADAAN + '\n' + penandaKeadaan);
 catat.push('jalur server + PIN disisipkan');
+
+skrip = skrip.replace('var KAMUS = {', `var KAMUS = {
+  'Ini halaman uji.': 'This is a test page.',
+  'PIN asli hanya berlaku di halaman data asli.': 'Your real PIN only works on the live data page.',
+  'Buka data asli': 'Open live data',
+  'PIN salah': 'Incorrect PIN',`);
 
 /* 2b. GANTI tab "Riwayat" — peta ID layar */
 skrip = skrip.replace(
@@ -398,11 +406,29 @@ function pitaBulanBaru() {
 }
 
 /* ---------- gerbang PIN ---------- */
+function tampilkanGalatGerbang(e) {
+  var ge = document.getElementById('gerbangPesan');
+  ge.className = 'gerbang-pesan tampil salah';
+  ge.textContent = API_PRATINJAU && e.message === 'PIN salah'
+    ? t('PIN salah') + '. ' + t('PIN asli hanya berlaku di halaman data asli.')
+    : e.message;
+}
+
 function pasangGerbang() {
   var g = document.getElementById('gerbang');
   var ge = document.getElementById('gerbangPesan');
   document.getElementById('gPin').value = CLOUD.pin;
-  document.getElementById('gAlamat').value = CLOUD.alamat;
+  document.getElementById('gAlamat').value = API_PRATINJAU ? API_PRATINJAU.content : CLOUD.alamat;
+  document.getElementById('gAlamat').disabled = Boolean(API_PRATINJAU);
+
+  if (API_PRATINJAU) {
+    g.querySelector('.gerbang-ket').textContent = t('Ini halaman uji.') + ' ' + t('PIN asli hanya berlaku di halaman data asli.');
+    var tautan = document.createElement('a');
+    tautan.className = 'gerbang-tombol';
+    tautan.href = '/uangku-asli';
+    tautan.textContent = t('Buka data asli');
+    ge.after(tautan);
+  }
 
   document.getElementById('gMasuk').addEventListener('click', function () {
     CLOUD.pin = document.getElementById('gPin').value.trim();
@@ -416,10 +442,7 @@ function pasangGerbang() {
       document.querySelector('.head').hidden = false;
       tampil('dash');
       ge.className = 'gerbang-pesan';
-    }).catch(function (e) {
-      ge.className = 'gerbang-pesan tampil salah';
-      ge.textContent = e.message;
-    });
+    }).catch(tampilkanGalatGerbang);
   });
 }
 
@@ -1496,10 +1519,7 @@ if (CLOUD.pin) {
     document.getElementById('tabs').hidden = false;
     document.querySelector('.head').hidden = false;
     tampil('dash');
-  }).catch(function (e) {
-    document.getElementById('gerbangPesan').className = 'gerbang-pesan tampil salah';
-    document.getElementById('gerbangPesan').textContent = e.message;
-  });
+  }).catch(tampilkanGalatGerbang);
 }`,
 );
 catat.push('pemuat awal menunggu server');
@@ -1572,6 +1592,7 @@ const HTML_TAMBAHAN = `
   width:100%; margin-top:12px; padding:11px; font-size:15px; font-weight:600;
   border:0; border-radius:8px; background:#111; color:#fff;
 }
+a.gerbang-tombol{display:block; box-sizing:border-box; text-align:center; text-decoration:none}
 .gerbang-pesan{margin-top:8px; font-size:13px; display:none}
 .gerbang-pesan.tampil{display:block}
 .gerbang-pesan.salah{color:#c00; font-weight:600}
