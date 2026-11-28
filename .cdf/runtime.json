@@ -31,7 +31,7 @@
       "autoStart": true,
       "reload": "restart",
       "review": [
-        "Preview serves only public HTML and routes the cloud page to the local Worker. The production Worker URL remains unchanged in the published page."
+        "Foundry serves only allowlisted public HTML. Use /uangku-cloud for testing with the local Worker and /uangku-asli for real data through the existing production Worker, as approved by the owner. The published page is unchanged."
       ]
     },
     {

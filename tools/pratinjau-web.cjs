@@ -9,11 +9,16 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT harus berupa nomor port yang valid.");
 }
 
+const beranda = { namaBerkas: "index.html", pakaiApiLokal: false };
+const halamanUji = { namaBerkas: "uangku-cloud.html", pakaiApiLokal: true };
+const halamanAsli = { namaBerkas: "uangku-cloud.html", pakaiApiLokal: false };
 const halaman = new Map([
-  ["/", "index.html"],
-  ["/index.html", "index.html"],
-  ["/uangku-cloud", "uangku-cloud.html"],
-  ["/uangku-cloud.html", "uangku-cloud.html"],
+  ["/", beranda],
+  ["/index.html", beranda],
+  ["/uangku-cloud", halamanUji],
+  ["/uangku-cloud.html", halamanUji],
+  ["/uangku-asli", halamanAsli],
+  ["/uangku-asli.html", halamanAsli],
 ]);
 
 const server = http.createServer(async (req, res) => {
@@ -32,16 +37,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const namaBerkas = halaman.get(pathname);
-  if (!namaBerkas) {
+  const rute = halaman.get(pathname);
+  if (!rute) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Tidak ditemukan.");
     return;
   }
 
+  const { namaBerkas, pakaiApiLokal } = rute;
   try {
     const isi = await readFile(path.join(root, namaBerkas), 'utf8');
-    const halamanLokal = namaBerkas === 'uangku-cloud.html'
+    const isiHalaman = pakaiApiLokal
       ? isi.replace('<head>', '<head><meta name="uangku-preview-api" content="/api/uangku">')
       : isi;
     res.writeHead(200, {
@@ -49,7 +55,7 @@ const server = http.createServer(async (req, res) => {
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     });
-    res.end(req.method === "HEAD" ? undefined : halamanLokal);
+    res.end(req.method === "HEAD" ? undefined : isiHalaman);
   } catch (error) {
     console.error("Halaman Preview tidak dapat dibaca", { namaBerkas, error });
     res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
