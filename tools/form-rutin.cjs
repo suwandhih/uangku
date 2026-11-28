@@ -6,7 +6,6 @@ const FORM_RUTIN = `
     <form id="rutinForm">
       <h2 id="rutinJudul"></h2>
       <p id="rutinGalat" role="alert" hidden></p>
-      <p id="rutinMuat" role="status" hidden></p>
       <fieldset id="rutinKolom"></fieldset>
       <div class="rutin-aksi">
         <button type="button" class="btn-kecil" id="rutinTutup">Batal</button>
@@ -105,7 +104,6 @@ function pasangFormRutin() {
   var kolom = document.getElementById('rutinKolom');
   var judul = document.getElementById('rutinJudul');
   var galat = document.getElementById('rutinGalat');
-  var muat = document.getElementById('rutinMuat');
   var kabar = document.getElementById('rutinKabar');
   var save = document.getElementById('rutinSave');
   var tutup = document.getElementById('rutinTutup');
@@ -125,7 +123,7 @@ function pasangFormRutin() {
     kolom.innerHTML = '';
     kolom.onchange = null;
     pesanGalat('');
-    muat.hidden = kabar.hidden = save.hidden = true;
+    kabar.hidden = save.hidden = true;
     kirim = null;
     if (!dialog.open) dialog.showModal();
   }
@@ -133,7 +131,7 @@ function pasangFormRutin() {
     if (sibuk) return;
     pesanGalat('');
     kunci(true);
-    panggilServer(aksi, isi).then(function (hasil) {
+    panggilRutin(aksi, isi).then(function (hasil) {
       kabar.textContent = t(aksi === 'rutinSimpan' ? 'Rutin tersimpan.' : 'Rutin dinonaktifkan.');
       kabar.hidden = false;
       kunci(false);
@@ -170,7 +168,7 @@ function pasangFormRutin() {
       if (r.id) payload.id = Number(r.id);
       statusNama.textContent = 'Memuat Keterangan…';
       lagi.disabled = true;
-      panggilServer('rutinNamaTransaksi', payload).then(function (hasil) {
+      panggilRutin('rutinNamaTransaksi', payload).then(function (hasil) {
         if (versi !== versiNama || sesi !== generasi || !dialog.open) return;
         var dipilih = el.match_key.value;
         var label = el.match_key.selectedOptions[0].text;
@@ -187,7 +185,7 @@ function pasangFormRutin() {
         lagi.hidden = !nomorNama;
         statusNama.textContent = hasil.item.length ? '' : 'Tidak ada Keterangan yang cocok.';
       }).catch(function (e) {
-        if (versi === versiNama && sesi === generasi && dialog.open) statusNama.textContent = e.message;
+        if (versi === versiNama && sesi === generasi && dialog.open) statusNama.textContent = t(e.message);
       }).finally(function () { if (versi === versiNama && sesi === generasi) lagi.disabled = false; });
     }
     document.getElementById('rutinCari').onclick = function () { muatNama(1); };
@@ -295,22 +293,16 @@ function pasangFormRutin() {
     var baris = barisTerpanggil();
     if (sibuk || dialog.open || !bolehJadikanRutin(baris)) return;
     var id = baris.id;
-    ke('rutin');
-    buka('Rutin dari Transaksi');
-    var sesi = generasi;
-    muat.textContent = t('Memuat transaksi…');
-    muat.hidden = false;
+    sibuk = true;
     try {
-      var hasil = await panggilServer('rutinDariTransaksi', { id: id });
-      if (sesi !== generasi || !dialog.open) return;
+      var hasil = await panggilRutin('rutinDariTransaksi', { id: id });
+      if (layar !== 'tx' || barisTerpanggil()?.id !== id) return;
       if (hasil.data?.sourceTransactionId !== id) throw new Error('Isian rutin tidak bisa dimuat.');
+      ke('rutin');
       ubah(hasil.data);
     } catch (e) {
-      if (sesi === generasi && dialog.open) {
-        muat.hidden = true;
-        pesanGalat(e.message);
-      }
-    }
+      if (layar === 'tx' && barisTerpanggil()?.id === id) pesan(t(e.message));
+    } finally { sibuk = false; }
   }
 
   async function bayar(id) {
@@ -319,7 +311,7 @@ function pasangFormRutin() {
     sibuk = true;
     var layarAwal = layar;
     try {
-      var r = await panggilServer('rutinSiapkan', { id: id });
+      var r = await panggilRutin('rutinSiapkan', { id: id });
       if (layar !== layarAwal) return;
       var baris = r.baris.map(function (b) {
         var fund = FUND().find(function (f) { return Number(f.id) === Number(b.fundId); });
@@ -330,7 +322,7 @@ function pasangFormRutin() {
         dariRutin: { id: Number(r.id), nama: r.nama, keterangan: r.keterangan, qty: Number(r.qty) } };
       ke('input');
     } catch (e) {
-      kabar.textContent = 'Tidak bisa membuka Catat: ' + e.message;
+      kabar.textContent = e.message === RUTIN_BELUM_AKTIF ? t(e.message) : 'Tidak bisa membuka Catat: ' + e.message;
       kabar.hidden = false;
     } finally { sibuk = false; }
   }

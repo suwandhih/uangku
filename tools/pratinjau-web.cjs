@@ -49,6 +49,11 @@ const server = http.createServer(async (req, res) => {
     const isi = await readFile(path.join(root, namaBerkas), 'utf8');
     const isiHalaman = pakaiApiLokal
       ? isi.replace('<head>', '<head><meta name="uangku-preview-api" content="/api/uangku">')
+          .replace('<div class="gerbang-ket">Masukkan PIN untuk menyambung ke server.</div>',
+            '<div class="gerbang-ket">Halaman uji: memakai server uji. PIN asli tidak berlaku. ' +
+            'Untuk data asli, buka <a href="/uangku-asli">/uangku-asli</a> atau halaman GitHub.</div>')
+          .replace('PIN disimpan di perangkat ini saja. Data keuangan tidak ada di dalam berkas ini.',
+            'Gunakan hanya PIN uji. PIN uji tidak disimpan di peramban.')
       : isi;
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",

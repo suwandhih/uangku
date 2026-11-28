@@ -77,6 +77,7 @@ ${GAYA_FORM_RUTIN}
   'Tanggal belum tersedia':'No date yet','Perkiraan lama':'Previous estimate',
   'Memuat rutin…':'Loading recurring items…','Rutin tidak bisa dimuat.':'Could not load recurring items.',
   'Coba lagi':'Try again','Belum ada rutin aktif.':'No active recurring items.',
+  'Fitur Rutin belum aktif di server':'Recurring items are not enabled on this server',
   'Tidak ada di halaman ini.':'None on this page.','Halaman':'Page','Sebelumnya':'Previous','Berikutnya':'Next',
   'alarm aktif':'active reminders',
   'Jadikan rutin':'Make recurring','Pembayaran rutin':'Recurring payment',
@@ -117,6 +118,9 @@ ${GAYA_FORM_RUTIN}
   sebelum("  else if (layar === 'riwayat') gbrRiwayat();", `
   else if (layar === 'rutin') gbrRutin();
 `);
+  sebelum("  document.querySelector('.body:not([hidden])').scrollTop = 0;", `
+  if (nama === 'rutin' && daftarRutin.didukung !== false) muatRutin(1);
+`);
   // Sisipkan parameter juga saat membangun ulang dari halaman publik yang lebih lama.
   sebelum(/(?<=function muatDariServer\()(?=\) \{)/g, 'nomorRutin, rutinBaruId');
   sebelum('    BULAN = r.data;', `
@@ -128,7 +132,9 @@ ${GAYA_FORM_RUTIN}
       if (indeks >= 0) idxBulan = indeks;
     }
     if (Number.isSafeInteger(rutinBaruId)) muatRutinBaru(rutinBaruId);
-    else muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
+    else if (layar === 'rutin' || daftarRutin.didukung === true) {
+      muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
+    }
 `);
   sebelum("var layar = 'dash';", BLOK_RUTIN + SKRIP_FORM_RUTIN);
   return hasil;
@@ -136,7 +142,21 @@ ${GAYA_FORM_RUTIN}
 
 const BLOK_RUTIN = String.raw`
 /* Worker menentukan tanggal, status, dan total alarm lintas halaman. */
-var daftarRutin = { hasil: null, gagal: false, nomor: 1, versi: 0, alarm: 0 };
+var daftarRutin = { hasil: null, gagal: false, didukung: null, nomor: 1, versi: 0, alarm: 0 };
+var RUTIN_BELUM_AKTIF = 'Fitur Rutin belum aktif di server';
+
+function panggilRutin(aksi, isi) {
+  if (daftarRutin.didukung === false) return Promise.reject(new Error(RUTIN_BELUM_AKTIF));
+  return panggilServer(aksi, isi).catch(function (e) {
+    if (e.message !== 'Perintah tidak dikenal') throw e;
+    daftarRutin.didukung = false;
+    daftarRutin.hasil = null;
+    daftarRutin.alarm = 0;
+    tampilAlarmRutin();
+    if (layar === 'rutin') gbrRutin();
+    throw new Error(RUTIN_BELUM_AKTIF);
+  });
+}
 var BAGIAN_RUTIN = [
   { status: 'perlu', judul: 'Perlu Diproses', ikon: '🔴' },
   { status: 'pengingat', judul: 'Pengingat', ikon: '⏰' },
@@ -164,13 +184,14 @@ function tampilAlarmRutin() {
 
 /* Dipanggil juga saat muatDariServer memuat ulang data sesudah jurnal berubah. */
 function muatRutin(nomor) {
+  if (daftarRutin.didukung === false) return Promise.resolve();
   var versi = ++daftarRutin.versi;
   daftarRutin.hasil = null;
   daftarRutin.gagal = false;
   daftarRutin.nomor = nomor;
   if (layar === 'rutin') gbrRutin();
-  return panggilServer('rutin', { halaman: nomor, batas: 50 }).then(function (r) {
-    if (versi !== daftarRutin.versi) return;
+  return panggilRutin('rutin', { halaman: nomor, batas: 50 }).then(function (r) {
+    if (versi !== daftarRutin.versi || daftarRutin.didukung === false) return;
     var h = r.halaman;
     if (!Array.isArray(r.item) || !h || h.nomor !== nomor || !Number.isSafeInteger(h.batas) || h.batas < 1 ||
         !Number.isSafeInteger(h.total) || h.total < 0 || (h.berikutnya !== null && h.berikutnya !== nomor + 1) ||
@@ -178,12 +199,13 @@ function muatRutin(nomor) {
       throw new Error('Data rutin tidak sah');
     }
     if (nomor > 1 && (nomor - 1) * h.batas >= h.total) return muatRutin(1);
+    daftarRutin.didukung = true;
     daftarRutin.hasil = r;
     daftarRutin.alarm = r.jumlahAlarm;
     tampilAlarmRutin();
     if (layar === 'rutin') gbrRutin();
   }).catch(function () {
-    if (versi !== daftarRutin.versi) return;
+    if (versi !== daftarRutin.versi || daftarRutin.didukung === false) return;
     daftarRutin.hasil = null;
     daftarRutin.gagal = true;
     if (nomor === 1) { daftarRutin.alarm = 0; tampilAlarmRutin(); }
@@ -249,6 +271,11 @@ function kartuRutin(r) {
 function gbrRutin() {
   var wadah = document.getElementById('rutinIsi');
   var r = daftarRutin.hasil;
+  document.getElementById('rutinTambah').disabled = !r;
+  if (daftarRutin.didukung === false) {
+    wadah.innerHTML = '<div class="empty" role="status">' + t(RUTIN_BELUM_AKTIF) + '</div>';
+    return;
+  }
   if (daftarRutin.gagal) {
     wadah.innerHTML = '<div class="empty" role="alert">' + t('Rutin tidak bisa dimuat.') + '<br>' +
       '<button type="button" class="btn-kecil" id="rutinCoba">' + t('Coba lagi') + '</button></div>';

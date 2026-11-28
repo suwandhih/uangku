@@ -416,7 +416,6 @@ body{
     <form id="rutinForm">
       <h2 id="rutinJudul"></h2>
       <p id="rutinGalat" role="alert" hidden></p>
-      <p id="rutinMuat" role="status" hidden></p>
       <fieldset id="rutinKolom"></fieldset>
       <div class="rutin-aksi">
         <button type="button" class="btn-kecil" id="rutinTutup">Batal</button>
@@ -617,6 +616,7 @@ var KAMUS = {
   'Tanggal belum tersedia':'No date yet','Perkiraan lama':'Previous estimate',
   'Memuat rutin…':'Loading recurring items…','Rutin tidak bisa dimuat.':'Could not load recurring items.',
   'Coba lagi':'Try again','Belum ada rutin aktif.':'No active recurring items.',
+  'Fitur Rutin belum aktif di server':'Recurring items are not enabled on this server',
   'Tidak ada di halaman ini.':'None on this page.','Halaman':'Page','Sebelumnya':'Previous','Berikutnya':'Next',
   'alarm aktif':'active reminders',
   'Jadikan rutin':'Make recurring','Pembayaran rutin':'Recurring payment',
@@ -820,7 +820,7 @@ var URUT = [
    ============================================================ */
 var API_PRATINJAU = document.querySelector('meta[name="uangku-preview-api"]');
 var CLOUD = {
-  pin: (function () { try { return localStorage.getItem(API_PRATINJAU ? 'uangku.preview.pin' : 'uangku.pin') || ''; } catch (e) { return ''; } })(),
+  pin: API_PRATINJAU ? '' : (function () { try { return localStorage.getItem('uangku.pin') || ''; } catch (e) { return ''; } })(),
   alamat: (function () {
     try { return localStorage.getItem('uangku.alamat') || 'https://uangku-api.suwandhih.workers.dev'; }
     catch (e) { return 'https://uangku-api.suwandhih.workers.dev'; }
@@ -830,7 +830,7 @@ var CLOUD = {
 
 function simpanCloud() {
   try {
-    if (API_PRATINJAU) { localStorage.setItem('uangku.preview.pin', CLOUD.pin); return; }
+    if (API_PRATINJAU) return;
     localStorage.setItem('uangku.pin', CLOUD.pin);
     localStorage.setItem('uangku.alamat', CLOUD.alamat);
   } catch (e) { /* diam */ }
@@ -866,7 +866,21 @@ var barisDipilih = 0;
 
 /* mulai:cloud-rutin */
 /* Worker menentukan tanggal, status, dan total alarm lintas halaman. */
-var daftarRutin = { hasil: null, gagal: false, nomor: 1, versi: 0, alarm: 0 };
+var daftarRutin = { hasil: null, gagal: false, didukung: null, nomor: 1, versi: 0, alarm: 0 };
+var RUTIN_BELUM_AKTIF = 'Fitur Rutin belum aktif di server';
+
+function panggilRutin(aksi, isi) {
+  if (daftarRutin.didukung === false) return Promise.reject(new Error(RUTIN_BELUM_AKTIF));
+  return panggilServer(aksi, isi).catch(function (e) {
+    if (e.message !== 'Perintah tidak dikenal') throw e;
+    daftarRutin.didukung = false;
+    daftarRutin.hasil = null;
+    daftarRutin.alarm = 0;
+    tampilAlarmRutin();
+    if (layar === 'rutin') gbrRutin();
+    throw new Error(RUTIN_BELUM_AKTIF);
+  });
+}
 var BAGIAN_RUTIN = [
   { status: 'perlu', judul: 'Perlu Diproses', ikon: '🔴' },
   { status: 'pengingat', judul: 'Pengingat', ikon: '⏰' },
@@ -894,13 +908,14 @@ function tampilAlarmRutin() {
 
 /* Dipanggil juga saat muatDariServer memuat ulang data sesudah jurnal berubah. */
 function muatRutin(nomor) {
+  if (daftarRutin.didukung === false) return Promise.resolve();
   var versi = ++daftarRutin.versi;
   daftarRutin.hasil = null;
   daftarRutin.gagal = false;
   daftarRutin.nomor = nomor;
   if (layar === 'rutin') gbrRutin();
-  return panggilServer('rutin', { halaman: nomor, batas: 50 }).then(function (r) {
-    if (versi !== daftarRutin.versi) return;
+  return panggilRutin('rutin', { halaman: nomor, batas: 50 }).then(function (r) {
+    if (versi !== daftarRutin.versi || daftarRutin.didukung === false) return;
     var h = r.halaman;
     if (!Array.isArray(r.item) || !h || h.nomor !== nomor || !Number.isSafeInteger(h.batas) || h.batas < 1 ||
         !Number.isSafeInteger(h.total) || h.total < 0 || (h.berikutnya !== null && h.berikutnya !== nomor + 1) ||
@@ -908,12 +923,13 @@ function muatRutin(nomor) {
       throw new Error('Data rutin tidak sah');
     }
     if (nomor > 1 && (nomor - 1) * h.batas >= h.total) return muatRutin(1);
+    daftarRutin.didukung = true;
     daftarRutin.hasil = r;
     daftarRutin.alarm = r.jumlahAlarm;
     tampilAlarmRutin();
     if (layar === 'rutin') gbrRutin();
   }).catch(function () {
-    if (versi !== daftarRutin.versi) return;
+    if (versi !== daftarRutin.versi || daftarRutin.didukung === false) return;
     daftarRutin.hasil = null;
     daftarRutin.gagal = true;
     if (nomor === 1) { daftarRutin.alarm = 0; tampilAlarmRutin(); }
@@ -979,6 +995,11 @@ function kartuRutin(r) {
 function gbrRutin() {
   var wadah = document.getElementById('rutinIsi');
   var r = daftarRutin.hasil;
+  document.getElementById('rutinTambah').disabled = !r;
+  if (daftarRutin.didukung === false) {
+    wadah.innerHTML = '<div class="empty" role="status">' + t(RUTIN_BELUM_AKTIF) + '</div>';
+    return;
+  }
   if (daftarRutin.gagal) {
     wadah.innerHTML = '<div class="empty" role="alert">' + t('Rutin tidak bisa dimuat.') + '<br>' +
       '<button type="button" class="btn-kecil" id="rutinCoba">' + t('Coba lagi') + '</button></div>';
@@ -1084,7 +1105,6 @@ function pasangFormRutin() {
   var kolom = document.getElementById('rutinKolom');
   var judul = document.getElementById('rutinJudul');
   var galat = document.getElementById('rutinGalat');
-  var muat = document.getElementById('rutinMuat');
   var kabar = document.getElementById('rutinKabar');
   var save = document.getElementById('rutinSave');
   var tutup = document.getElementById('rutinTutup');
@@ -1104,7 +1124,7 @@ function pasangFormRutin() {
     kolom.innerHTML = '';
     kolom.onchange = null;
     pesanGalat('');
-    muat.hidden = kabar.hidden = save.hidden = true;
+    kabar.hidden = save.hidden = true;
     kirim = null;
     if (!dialog.open) dialog.showModal();
   }
@@ -1112,7 +1132,7 @@ function pasangFormRutin() {
     if (sibuk) return;
     pesanGalat('');
     kunci(true);
-    panggilServer(aksi, isi).then(function (hasil) {
+    panggilRutin(aksi, isi).then(function (hasil) {
       kabar.textContent = t(aksi === 'rutinSimpan' ? 'Rutin tersimpan.' : 'Rutin dinonaktifkan.');
       kabar.hidden = false;
       kunci(false);
@@ -1149,7 +1169,7 @@ function pasangFormRutin() {
       if (r.id) payload.id = Number(r.id);
       statusNama.textContent = 'Memuat Keterangan…';
       lagi.disabled = true;
-      panggilServer('rutinNamaTransaksi', payload).then(function (hasil) {
+      panggilRutin('rutinNamaTransaksi', payload).then(function (hasil) {
         if (versi !== versiNama || sesi !== generasi || !dialog.open) return;
         var dipilih = el.match_key.value;
         var label = el.match_key.selectedOptions[0].text;
@@ -1166,7 +1186,7 @@ function pasangFormRutin() {
         lagi.hidden = !nomorNama;
         statusNama.textContent = hasil.item.length ? '' : 'Tidak ada Keterangan yang cocok.';
       }).catch(function (e) {
-        if (versi === versiNama && sesi === generasi && dialog.open) statusNama.textContent = e.message;
+        if (versi === versiNama && sesi === generasi && dialog.open) statusNama.textContent = t(e.message);
       }).finally(function () { if (versi === versiNama && sesi === generasi) lagi.disabled = false; });
     }
     document.getElementById('rutinCari').onclick = function () { muatNama(1); };
@@ -1274,22 +1294,16 @@ function pasangFormRutin() {
     var baris = barisTerpanggil();
     if (sibuk || dialog.open || !bolehJadikanRutin(baris)) return;
     var id = baris.id;
-    ke('rutin');
-    buka('Rutin dari Transaksi');
-    var sesi = generasi;
-    muat.textContent = t('Memuat transaksi…');
-    muat.hidden = false;
+    sibuk = true;
     try {
-      var hasil = await panggilServer('rutinDariTransaksi', { id: id });
-      if (sesi !== generasi || !dialog.open) return;
+      var hasil = await panggilRutin('rutinDariTransaksi', { id: id });
+      if (layar !== 'tx' || barisTerpanggil()?.id !== id) return;
       if (hasil.data?.sourceTransactionId !== id) throw new Error('Isian rutin tidak bisa dimuat.');
+      ke('rutin');
       ubah(hasil.data);
     } catch (e) {
-      if (sesi === generasi && dialog.open) {
-        muat.hidden = true;
-        pesanGalat(e.message);
-      }
-    }
+      if (layar === 'tx' && barisTerpanggil()?.id === id) pesan(t(e.message));
+    } finally { sibuk = false; }
   }
 
   async function bayar(id) {
@@ -1298,7 +1312,7 @@ function pasangFormRutin() {
     sibuk = true;
     var layarAwal = layar;
     try {
-      var r = await panggilServer('rutinSiapkan', { id: id });
+      var r = await panggilRutin('rutinSiapkan', { id: id });
       if (layar !== layarAwal) return;
       var baris = r.baris.map(function (b) {
         var fund = FUND().find(function (f) { return Number(f.id) === Number(b.fundId); });
@@ -1309,7 +1323,7 @@ function pasangFormRutin() {
         dariRutin: { id: Number(r.id), nama: r.nama, keterangan: r.keterangan, qty: Number(r.qty) } };
       ke('input');
     } catch (e) {
-      kabar.textContent = 'Tidak bisa membuka Catat: ' + e.message;
+      kabar.textContent = e.message === RUTIN_BELUM_AKTIF ? t(e.message) : 'Tidak bisa membuka Catat: ' + e.message;
       kabar.hidden = false;
     } finally { sibuk = false; }
   }
@@ -1375,7 +1389,9 @@ function tampil(nama, sub) {
     var tb = b.getAttribute('data-tab');
     b.classList.toggle('on', tb === (/* mulai:cloud-rutin */nama === 'rutin' ? 'rutin' : /* akhir:cloud-rutin */nama === 'dash' ? 'dash' : (nama === 'tx' || nama === 'input') ? 'tx' : 'set'));
   });
-  document.querySelector('.body:not([hidden])').scrollTop = 0;
+/* mulai:cloud-rutin */
+  if (nama === 'rutin' && daftarRutin.didukung !== false) muatRutin(1);
+/* akhir:cloud-rutin */  document.querySelector('.body:not([hidden])').scrollTop = 0;
   gambar();
 }
 
@@ -2493,8 +2509,6 @@ window.addEventListener('resize', function () {
    Data tes ikut tampil di Transaksi & fund. Bisa dibatalkan satu-satu.
    Tidak masuk uangku.db — hanya untuk tes (lihat K29).
    ============================================================ */
-var TES_KEY = 'uangku-tes-v1';
-var BULAN_ASLI = null;
 var formTes = null;
 var KMAX_TES = 6;
 /* 🔴 ARAH TAG — DIPELAJARI DARI SISTEM LAMA `c:\data\keuangan` (19 Okt 2026).
@@ -2553,8 +2567,6 @@ function tagBawaan(bln) {
   return tetap.length ? tetap[0].nama : 'Transfer';
 }
 function numTes(s) { var n = parseFloat(String(s).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
-function bacaTes() { try { return JSON.parse(localStorage.getItem(TES_KEY) || '[]'); } catch (e) { return []; } }
-function simpanTesKeMemori(arr) { localStorage.setItem(TES_KEY, JSON.stringify(arr)); }
 function bulanDariTgl(tgl) {
   for (var i = 0; i < BULAN.length; i++) if (tgl >= BULAN[i].awal && tgl <= BULAN[i].akhir) return BULAN[i];
   return null;
@@ -2579,30 +2591,6 @@ function arahBawaanTag(nama) {
   if (kunci) return kunci;
   var tg = (B() ? B().tag : []).filter(function (x) { return x.nama === nama; })[0];
   return (tg && (tg.arah === 'D' || tg.arah === 'K')) ? tg.arah : 'K';
-}
-
-/* tidak dipakai lagi — data datang utuh dari server */
-function terapkanTes() {
-  if (true) return;
-  if (!BULAN_ASLI) BULAN_ASLI = JSON.parse(JSON.stringify(BULAN));
-  BULAN = JSON.parse(JSON.stringify(BULAN_ASLI));
-  bacaTes().forEach(function (e) {
-    var bln = bulanDariTgl(e.tgl);
-    if (!bln) return;
-    e.baris.forEach(function (b, i) {
-      var n = numTes(b.jml);
-      var f = bln.fund.filter(function (x) { return x.nama === b.fund; })[0];
-      if (!(n > 0) || !f) return;
-      bln.tx.push({ id: e.id * 10 + i, tanggal: e.tgl, ket: '[TES] ' + e.ket, jumlah: n, arah: b.arah,
-        tag: b.tag, fund: b.fund, fid: f.id, pasangan: 0, pajak: false, catatan: 'tes' });
-      if (b.arah === 'D') { f.masuk += n; f.saldo += n; } else { f.keluar += n; f.saldo -= n; }
-      f.masuk = Math.round(f.masuk * 100) / 100;
-      f.keluar = Math.round(f.keluar * 100) / 100;
-      f.saldo = Math.round(f.saldo * 100) / 100;
-      f.n += 1;
-    });
-    bln.tx.sort(urutTanggal);
-  });
 }
 
 function gbrInput() {
@@ -2817,7 +2805,7 @@ function simpanTesDariForm() {
       if (layar === 'input') gbrInput();
       pesan(konfirmasi);
     }, function () {
-      muatRutin(daftarRutin.nomor);
+      if (daftarRutin.didukung === true) muatRutin(daftarRutin.nomor);
       if (layar === 'input') gbrInput();
       pesan(konfirmasi + ' Tampilan belum berhasil dimuat ulang.');
     });
@@ -2835,12 +2823,6 @@ function batalkanTes(id) {
     gbrInput(); gbrDash();
     pesan(t('Sudah dibatalkan.'));
   }).catch(function (e) { pesan(e.message); });
-}
-
-function _batalLamaJanganDipakai(id) {
-  simpanTesKeMemori(bacaTes().filter(function (e) { return String(e.id) !== String(id); }));
-  terapkanTes();
-  gbrInput();
 }
 
 /* 🔴 Angka harga diformat saat diketik (26.504.730,59) supaya mudah dibaca
@@ -3389,7 +3371,6 @@ function muatDariServer(/* mulai:cloud-rutin */nomorRutin, rutinBaruId/* akhir:c
 /* mulai:cloud-rutin */
     var bulanDipilih = Number.isSafeInteger(rutinBaruId) && B() ? B().kunci : null;
 /* akhir:cloud-rutin */    BULAN = r.data;
-    BULAN_ASLI = null;
     idxBulan = 0;
     if (!FUND().some(function (f) { return f.nama === fundSaring; })) fundSaring = FUND_AWAL;
     SIAP = true;
@@ -3399,7 +3380,9 @@ function muatDariServer(/* mulai:cloud-rutin */nomorRutin, rutinBaruId/* akhir:c
       if (indeks >= 0) idxBulan = indeks;
     }
     if (Number.isSafeInteger(rutinBaruId)) muatRutinBaru(rutinBaruId);
-    else muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
+    else if (layar === 'rutin' || daftarRutin.didukung === true) {
+      muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
+    }
 /* akhir:cloud-rutin */    gambarUlang();
     return true;
   });
@@ -3443,15 +3426,6 @@ function pasangGerbang() {
   document.getElementById('gPin').value = CLOUD.pin;
   document.getElementById('gAlamat').value = API_PRATINJAU ? API_PRATINJAU.content : CLOUD.alamat;
   document.getElementById('gAlamat').disabled = Boolean(API_PRATINJAU);
-
-  if (API_PRATINJAU) {
-    g.querySelector('.gerbang-ket').textContent = t('Ini halaman uji.') + ' ' + t('PIN asli hanya berlaku di halaman data asli.');
-    var tautan = document.createElement('a');
-    tautan.className = 'gerbang-tombol';
-    tautan.href = '/uangku-asli';
-    tautan.textContent = t('Buka data asli');
-    ge.after(tautan);
-  }
 
   document.getElementById('gMasuk').addEventListener('click', function () {
     CLOUD.pin = document.getElementById('gPin').value.trim();

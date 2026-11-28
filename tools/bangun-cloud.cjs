@@ -77,7 +77,7 @@ const SISIP_KEADAAN = `
    ============================================================ */
 var API_PRATINJAU = document.querySelector('meta[name="uangku-preview-api"]');
 var CLOUD = {
-  pin: (function () { try { return localStorage.getItem(API_PRATINJAU ? 'uangku.preview.pin' : 'uangku.pin') || ''; } catch (e) { return ''; } })(),
+  pin: API_PRATINJAU ? '' : (function () { try { return localStorage.getItem('uangku.pin') || ''; } catch (e) { return ''; } })(),
   alamat: (function () {
     try { return localStorage.getItem('uangku.alamat') || 'https://uangku-api.suwandhih.workers.dev'; }
     catch (e) { return 'https://uangku-api.suwandhih.workers.dev'; }
@@ -87,7 +87,7 @@ var CLOUD = {
 
 function simpanCloud() {
   try {
-    if (API_PRATINJAU) { localStorage.setItem('uangku.preview.pin', CLOUD.pin); return; }
+    if (API_PRATINJAU) return;
     localStorage.setItem('uangku.pin', CLOUD.pin);
     localStorage.setItem('uangku.alamat', CLOUD.alamat);
   } catch (e) { /* diam */ }
@@ -420,15 +420,6 @@ function pasangGerbang() {
   document.getElementById('gPin').value = CLOUD.pin;
   document.getElementById('gAlamat').value = API_PRATINJAU ? API_PRATINJAU.content : CLOUD.alamat;
   document.getElementById('gAlamat').disabled = Boolean(API_PRATINJAU);
-
-  if (API_PRATINJAU) {
-    g.querySelector('.gerbang-ket').textContent = t('Ini halaman uji.') + ' ' + t('PIN asli hanya berlaku di halaman data asli.');
-    var tautan = document.createElement('a');
-    tautan.className = 'gerbang-tombol';
-    tautan.href = '/uangku-asli';
-    tautan.textContent = t('Buka data asli');
-    ge.after(tautan);
-  }
 
   document.getElementById('gMasuk').addEventListener('click', function () {
     CLOUD.pin = document.getElementById('gPin').value.trim();

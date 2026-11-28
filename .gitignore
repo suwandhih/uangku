@@ -6,6 +6,8 @@
 # --- 🔴 RAHASIA (kunci hidup Layerbase) ---
 # berkas PIN untuk Bapak — JANGAN masuk repo publik
 PIN-UangKu.txt
+attached_assets/
+KUNCI-GITHUB*.txt
 .env
 .env.*
 !.env.example
