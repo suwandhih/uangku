@@ -53,3 +53,6 @@ catatanAI.md
 
 # Software Foundry platform files
 .cdf-config/
+
+# CDF project library (portal-managed, not application source)
+.cdf-library/
