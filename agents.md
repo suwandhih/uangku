@@ -1499,6 +1499,7 @@ flowchart TD
 | **4** | **Penjaga wajib hidup:** `git config core.hooksPath .githooks` — jangan `--no-verify` tanpa izin Bapak |
 | **5** | Dilarang `git add -f` berkas `.env` · `data/` · `PIN-UangKu.txt` · `uangku.html` |
 | **6** | Dilarang `git push --force` — riwayat bisa hilang |
+| **7** | 🔑 **Kunci GitHub = `KUNCI-GITHUB.txt`** (username + token + alamat clone). Terjaga `.gitignore` (`*KUNCI*`) — **DILARANG** meng-commit berkas ini, atau menyalin isinya ke berkas lain |
 
 ---
 

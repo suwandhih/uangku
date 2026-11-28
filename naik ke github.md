@@ -20,12 +20,42 @@ npm run naik -- "pesan perubahan"
 
 ---
 
-## 2. Mengapa tidak perlu password
+## 2. 🔑 Kunci GitHub ada di berkas terpisah
 
-Kunci GitHub **sudah tersimpan di Windows** milik Bapak. Dokumen ini **tidak memuat** kunci itu —
-dan memang **tidak boleh** memuatnya (repo publik).
+**Dokumen ini TIDAK memuat kunci** — karena dokumen ini ikut ke repo **publik**.
+Kalau kuncinya ditulis di sini, seluruh dunia bisa memakainya.
 
-### 2.1 Fakta terukur (bukan perkiraan)
+### 2.1 Di mana kuncinya
+
+| Hal | Nilai |
+|---|---|
+| Berkas kunci | **`C:\data\UangKu\KUNCI-GITHUB.txt`** |
+| Isinya | **username** + **token** + **alamat clone yang sudah berisi kunci** |
+| Terjaga `.gitignore`? | ✅ **ya** — pola `*KUNCI*` (sudah diuji `git check-ignore`) |
+| Bisa masuk repo? | ❌ **tidak mungkin** — tertolak `.gitignore` **dan** penjaga commit |
+
+> 🔴 Berkas kunci **tidak ada di repo**. Karena itu, **siapa pun yang perlu mengunggah**
+> harus meminta Bapak mengirim isi `KUNCI-GITHUB.txt` lewat jalur aman
+> (bukan chat grup, bukan dokumen publik).
+
+### 2.2 Isi `KUNCI-GITHUB.txt` (bentuknya)
+
+```
+username : suwandhih
+token    : gho_…（40 karakter）
+alamat   : https://suwandhih:gho_…@github.com/suwandhih/uangku.git
+```
+
+### 2.3 Bukti alamat itu bekerja (diuji 28 Nov 2026)
+
+| Uji | Hasil nyata |
+|---|---|
+| `gh api user` dengan token itu | ✅ kembali `suwandhih` |
+| `git clone <alamat berkunci>` ke folder kosong | ✅ **berhasil**, 20 berkas/folder |
+| `git push --dry-run origin main` dari clone itu | ✅ `Everything up-to-date` |
+| `git check-ignore KUNCI-GITHUB.txt` | ✅ `.gitignore:18:*KUNCI*` |
+
+### 2.4 Fakta terukur di komputer ini (bukan perkiraan)
 
 | Hal | Nilai nyata di komputer ini |
 |---|---|
@@ -41,7 +71,7 @@ dan memang **tidak boleh** memuatnya (repo publik).
 | Cabang | `main` |
 | Penjaga commit | `core.hooksPath = .githooks` (aktif) |
 
-### 2.2 Bukti bahwa kunci benar-benar bekerja
+### 2.5 Bukti bahwa kunci di komputer ini bekerja
 
 | Uji yang saya jalankan | Hasil nyata |
 |---|---|
@@ -51,6 +81,26 @@ dan memang **tidak boleh** memuatnya (repo publik).
 
 > Artinya: kunci **membaca** dan **menulis** sudah siap. Tidak ada yang perlu dipasang lagi
 > **selama memakai komputer ini**.
+
+### 2.6 Kalau AI pengembang di komputer LAIN
+
+Kunci harus dikirim ke sana. Beri tahu AI itu:
+
+> *"Kunci GitHub ada di `KUNCI-GITHUB.txt` — minta isinya ke Bapak.
+> Jangan pernah menyalinnya ke chat atau ke dokumen."*
+
+Lalu di komputer itu:
+
+```bash
+git clone https://suwandhih:<token>@github.com/suwandhih/uangku.git uangku
+cd uangku
+npm install
+git config core.hooksPath .githooks
+npm run naik -- "pesan"
+```
+
+> ⚠️ Cara di atas membuat token tersimpan di `.git/config` folder itu.
+> **Lebih aman** pakai `gh auth login --with-token` (bagian 6.2).
 
 ---
 
@@ -207,9 +257,20 @@ git config core.hooksPath .githooks  # wajib — penjaga ikut repo tapi TIDAK ak
 
 ### 6.2 Skenario B — AI di komputer lain (sandbox, server lain)
 
-AI itu **butuh kunci sendiri**. Kunci Bapak tidak bisa dipakai di sana.
+Kunci Bapak tidak bisa dipakai di sana. **Ada dua jalan:**
 
-**Langkah Bapak (sekali saja):**
+**Jalan 1 — pakai kunci yang sudah ada (tercepat).** Kirim isi `KUNCI-GITHUB.txt`
+ke AI itu lewat jalur aman, lalu ia cukup:
+
+```bash
+gh auth login --with-token      # tempel token dari KUNCI-GITHUB.txt
+gh auth status                  # harus: Logged in ... suwandhih
+git clone https://github.com/suwandhih/uangku.git
+cd uangku && npm install && git config core.hooksPath .githooks
+```
+
+**Jalan 2 — buat token khusus (lebih aman, kunci lama tidak keluar).**
+Token di `KUNCI-GITHUB.txt` berlaku untuk **semua repo** Bapak. Kalau mau membatasi:
 
 | # | Langkah | Keterangan |
 |---|---|---|
@@ -298,6 +359,7 @@ Hasil yang **benar**:
 | `package.json` → `"naik"` | pintasan `npm run naik` |
 | `naik ke github.md` | **dokumen ini** |
 | `.gitignore` | daftar berkas yang tidak boleh masuk repo |
+| **`KUNCI-GITHUB.txt`** | 🔑 **username + token + alamat clone** — terpisah, terabaikan git |
 
 ---
 
@@ -306,7 +368,9 @@ Hasil yang **benar**:
 | Hal | Keadaan |
 |---|---|
 | Kunci tidak kedaluwarsa? | Token `gh` bisa dicabut kapan saja. Kalau `gh auth status` gagal → login ulang `gh auth login` |
-| Ganti komputer | Komputer baru **tidak** punya kunci. Perlu `gh auth login` sekali |
+| Ganti komputer | Ambil kunci dari **`KUNCI-GITHUB.txt`** — alamat clone di dalamnya sudah berisi kunci |
+| Berbagi folder UangKu mentah | ⚠️ `KUNCI-GITHUB.txt` **ikut** kalau foldernya disalin (berkasnya ada di folder). Untuk berbagi kode, kirim lewat repo GitHub — **jangan** folder mentah |
+| Token di `KUNCI-GITHUB.txt` | berlaku untuk **semua repo** `suwandhih`. Kalau bocor → cabut di https://github.com/settings/tokens |
 | Folder baru hasil clone | Penjaga **tidak aktif** sampai `git config core.hooksPath .githooks` dijalankan |
 | `npm install` | Wajib di folder hasil clone; `node_modules` tidak ikut repo |
 | ⚠️ PIN asli di `panduan.md` | **Masih ada** di riwayat repo publik — menunggu keputusan Bapak (lihat bagian 11) |

@@ -12,6 +12,15 @@ PIN-UangKu.txt
 uangku-credentials.env
 *.credentials.env
 
+# --- 🔴 KUNCI GITHUB & BERKAS RAHASIA LAIN ---
+# berkas ini MEMUAT kunci hidup — tidak boleh pernah masuk repo
+KUNCI-GITHUB.txt
+*KUNCI*
+*RAHASIA*
+*rahasia*
+*cred.tmp
+*.tmp
+
 # --- 🔴 DATA KEUANGAN ASLI ---
 # database salinan kerja + cadangan
 data/
