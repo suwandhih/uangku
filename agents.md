@@ -1489,7 +1489,7 @@ flowchart TD
 
 ### 🔼 Naik ke GitHub (aturan 28 Nov 2026)
 
-> Panduan lengkap: `akses github.md` · skrip: `tools/naik-github.cjs`
+> Panduan lengkap: `naik ke github.md` · skrip: `tools/naik-github.cjs`
 
 | # | Aturan |
 |---|---|
