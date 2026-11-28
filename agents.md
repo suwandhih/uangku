@@ -1,7 +1,7 @@
 # 🧠 AGENTS.md — Otak UangKu
 
 > **Untuk siapa:** **AI** yang mengerjakan UangKu. **WAJIB dibaca setiap sesi sebelum kerja.**
-> **Dibuat:** 25 September 2026 · **Diperbarui:** 24 Oktober 2026
+> **Dibuat:** 25 September 2026 · **Diperbarui:** 22 November 2026
 > **Status:** 🎉 **SIAP DIPAKAI SETIAP HARI** — https://suwandhih.github.io/uangku/uangku-cloud.html (PIN ada di berkas `PIN-UangKu.txt`)
 > Data server **IDENTIK 100%** dengan `c:\data\keuangan` · 99 uji lolos · bisa dibaca **dan dicatat** dari PC maupun HP
 > ✅ **16 Okt 2026:** selisih **Rp 243.844,67** sudah **diperbaiki** — seluruh **13 bulan identik 100%** (1.926 tx = 1.926 tx · beda isi 0)
@@ -437,30 +437,31 @@ akar semua bug. Di UangKu: **satu logika = satu berkas**. Yang lama **dihapus**.
 
 ---
 
-## 2. 📍 Posisi Pekerjaan Sekarang (19 Okt 2026)
+## 2. 📍 Posisi Pekerjaan Sekarang (22 Nov 2026)
 
-> 🔴 **Diperbarui 19 Okt 2026.** Keadaan sebelumnya (13 Okt) sudah tidak berlaku.
+> 🔴 **Diperbarui 22 Nov 2026.** Keadaan sebelumnya (19 Okt) sudah tidak berlaku.
 
 | Hal | Keadaan |
 |---|---|
 | **🎉 UangKu SIAP DIPAKAI** | ✅ **13 Okt 2026** — Bapak mencatat setiap hari di **https://suwandhih.github.io/uangku/uangku-cloud.html** (PIN ada di berkas `PIN-UangKu.txt`), dari **PC maupun HP** |
 | **Kode (PC)** | ✅ `server/core/` 5 berkas (`uang` · `periode` · `saldo` · `bunga` · `aturan`) + `server/db/index.ts` + `server/uji/` 5 berkas uji. **99 uji LOLOS** (`npm run uji`) · `npm run cek` bersih |
-| **`uangku-cloud.html`** | ✅ **BARU 13 Okt** — halaman yang dipakai Bapak. **Seluruh kode tampilan `uangku.html` dipakai APA ADANYA**; yang berganti hanya ① sumber data (server) ② tempat simpan (server). Ditambah gerbang PIN + layar Riwayat + menu Bulan Baru. **Aman masuk repo publik** (tanpa data keuangan) |
+| **`uangku-cloud.html`** | ✅ halaman yang dipakai Bapak. **Seluruh kode tampilan `uangku.html` dipakai APA ADANYA**; yang berganti hanya ① sumber data (server) ② tempat simpan (server). Ditambah gerbang PIN + layar Riwayat + menu Bulan Baru + panel Reimburse–Hutang + **Saldo tersimpan di Ringkasan Catat (21 Nov)**. **Aman masuk repo publik** (tanpa data keuangan) |
 | **`uangku.html`** | ✅ versi HP lama — **mandiri**, data disuntik `tools/siapkan-data.cjs`. **Baca saja** (penanda `BISA_TULIS = false`). 🔴 **TIDAK boleh masuk repo publik** (memuat data asli) |
-| **`data/uangku.db`** | ✅ salinan kerja — **1.889 tx · 21 fund · 20 tag · 225 snapshot · 63 rutin · 1.817 riwayat** |
-| **Server (Layerbase)** | ✅ **PostgreSQL** — skema `uangku`. **IDENTIK 100%** dengan `keuangan.db` (dibuktikan `tools/cek-sama-cloud.cjs`) |
-| **Worker** | ✅ `uangku-api.suwandhih.workers.dev` — perantara aman. BACA: bulan · bukaBulan · dashboard · fund · tag · snapshot · transaksi · saldo · ringkasan · riwayat. TULIS: catat · ubah · batalkan · pulihkan · **tambahTag · ubahTag · hapusTag** (19 Okt) |
-| **GitHub** | ✅ repo **publik** `suwandhih/uangku` · GitHub Pages aktif · 34 berkas, **tanpa rahasia & tanpa data keuangan** |
+| **`data/uangku.db`** | ✅ salinan kerja — **1.926 tx (aktif 1.839) · 18 fund aktif · 15 tag aktif · 225 snapshot · 44 rutin aktif · 1.861 riwayat** |
+| **Server (Layerbase)** | ✅ **PostgreSQL** — skema `uangku`. **IDENTIK 100%** dengan `keuangan.db` (dibuktikan `tools/cek-sama-cloud.cjs`) · total Okt 2026 **Rp 293.499.103,60** |
+| **Worker** | ✅ `uangku-api.suwandhih.workers.dev` — perantara aman. BACA: bulan · bukaBulan · dashboard · fund · tag · snapshot · transaksi · saldo · ringkasan · riwayat · hutang. TULIS: catat · ubah · batalkan · pulihkan · **tambahTag · ubahTag · hapusTag** (19 Okt) |
+| **GitHub** | ✅ repo **publik** `suwandhih/uangku` · GitHub Pages aktif · **tanpa rahasia & tanpa data keuangan** |
 | **`design/ui-hp.html`** | ⚠️ Mockup HP — 🔒 **BEKU** (C14), sudah tertinggal dari kenyataan |
-| **`prompt.md`** | ✅ cetak biru (17 bagian) — ⚠️ bagian 15–16 masih keadaan 25 Sep |
+| **`prompt.md`** | ✅ cetak biru (17 bagian) — ✅ **22 Nov: angka & urutan baca sudah diperbarui** · ⚠️ angka saldo di Bagian 16 masih asli → **ganti contoh sebelum commit** (aturan 23) |
 | **`agents.md`** | ✅ dokumen ini (otak + aturan kerja) |
-| **`rencanakerja.md`** | ✅ papan order (4 tabel) + 17 bagian konsep |
+| **`rencanakerja.md`** | ✅ papan order (4 tabel) + 18 bagian konsep |
 | **`CHANGELOG.md`** | ✅ catatan perubahan untuk Bapak (terbaru di atas) |
 | **`panduan.md`** | ✅ panduan pemakaian, bahasa awam + diagram |
 | **Aplikasi PC (server lokal)** | ⬜ **BELUM ADA** — tidak diperlukan lagi; halaman cloud sudah bisa mencatat dari PC |
 | **Keuangan** | ⏸️ **Bapak berhenti memakainya** (13 Okt). Kalau masih ada catatan baru di sana → jalankan `salinan-kerja.cjs` lalu `siapkan-cloud.cjs --ulang` |
 | **Perintah penting** | `npm run uji` (99 uji) · `npm run cek` · `node tools\salinan-kerja.cjs` (keuangan → uangku.db) · `node tools\siapkan-cloud.cjs --ulang` (uangku.db → server) · `node tools\cek-sama-cloud.cjs` (pembukti identik) · `node tools\bangun-cloud.cjs` (susun halaman cloud) · `npx wrangler deploy -c cloudflare/wrangler.toml` (unggah Worker) |
 | **✅ Selisih 16 Okt 2026 — SELESAI** | Selisih **Rp 243.844,67** (Oktober 2026) sudah **diperbaiki**. Penyebab: ① pajak deposito dicatat **dua kali** ② tag **Rumah** seharusnya **Transfer** ③ 12 transaksi belum masuk ④ **ID bertabrakan** 3212–3238. Hasil: **seluruh 13 bulan IDENTIK 100%** · 1.926 tx = 1.926 tx · beda isi 0 · hilang 0 · lebih 0. Backup: `backups/server-uangku-20261016-145923.json` + `backups/uangku-20261016-145923.db`. Rincian: `CHANGELOG.md` 16 Okt 2026 |
+| **🔴 Tugas kode yang MENUNGGU** | ① **K37 Plugin Rutin** (R1–R5, belum ada aba-aba "proses") · ② **Sisa script mati TES** di `uangku-cloud.html` + `tools/bangun-cloud.cjs` (`TES_KEY` · `bacaTes` · `simpanTesKeMemori` · `terapkanTes`) — wajib dibersihkan (F1/C12/C17) · ③ uji lanjutan **K44** |
 
 ### 🔴 Aturan baru 13 Okt 2026 — WAJIB dipatuhi
 
@@ -471,10 +472,10 @@ akar semua bug. Di UangKu: **satu logika = satu berkas**. Yang lama **dihapus**.
 | **3** | **Setelah data keuangan berubah** → `salinan-kerja.cjs` → `siapkan-cloud.cjs --ulang` → `cek-sama-cloud.cjs` (harus **IDENTIK 100%**) |
 | **4** | **Jangan menaruh angka saldo asli / nama fund asli** di berkas yang masuk repo publik (termasuk alat pemeriksa) |
 | **5** | **`uangku.html` · `lab-uang2.html` · `data/` · `.env`** → 🔴 **DILARANG** masuk repo (sudah dijaga `.gitignore`) |
-| **6** | 🔴 **PIN = 745702. DILARANG MENGUBAH PIN TANPA PERINTAH BAPAK.** Lihat aturan **10** di bawah |
+| **6** | 🔴 **PIN = `<lihat berkas PIN-UangKu.txt>`. DILARANG MENGUBAH PIN TANPA PERINTAH BAPAK.** Lihat aturan **10** di bawah |
 | **7** | 🔴 **TAG BAWAAN FORM = tag pertama yang mengunci arah** (mis. `Rumah`), **BUKAN** `Transfer`. `Transfer` adalah tag **dua arah** yang tidak mengunci D/K → kalau Bapak lupa mengganti tag, catatan tersimpan sebagai Transfer dan **hilang dari Ringkasan** (bug nyata 13 Okt 2026) |
 | **8** | 🔴 **Kalau Bapak mengeluh "saldo beda dengan bank"** → **periksa TAG dulu**, bukan rumusnya. Tag `Transfer` pada belanja biasa = penyebab paling sering |
-| **10** | 🔴🔴 **PIN DILARANG DIUBAH TANPA PERINTAH BAPAK.**<br/>**Kalimat Bapak (13 Okt 2026):** *"jangan ubah2 pin .. kan tidak ada rumusan bagaimana saya tau km ubah pin.. pakai pin yg sudah jelas tidak ada orang yg tau dan ingat 745702 sudah ya jangan di ubah2"*<br/>**PIN yang berlaku: `745702`** — tertulis di `PIN-UangKu.txt`.<br/>**Aturan:**<br/>① **JANGAN PERNAH** mengganti PIN atas inisiatif sendiri — sekalipun alasannya keamanan<br/>② Kalau AI menilai PIN perlu diganti → **TANYA BAPAK DULU**, jangan langsung ganti<br/>③ Kalau Bapak sendiri yang minta ganti → baru ganti, lalu **perbarui `PIN-UangKu.txt`** dan **beri tahu PIN barunya di chat**<br/>④ PIN ada di **DUA tempat** — `.env` (`LB_PIN`) dan secret Cloudflare (`PIN`). Ganti harus **keduanya**, kalau tidak → Bapak tidak bisa masuk |
+| **10** | 🔴🔴 **PIN DILARANG DIUBAH TANPA PERINTAH BAPAK.**<br/>**Kalimat Bapak (13 Okt 2026):** *"jangan ubah2 pin .. kan tidak ada rumusan bagaimana saya tau km ubah pin.. pakai pin yg sudah jelas tidak ada orang yg tau dan ingat •••••• sudah ya jangan di ubah2"*<br/>**PIN yang berlaku: tertulis di `PIN-UangKu.txt`** (JANGAN ditulis di dokumen yang masuk repo publik — aturan 23).<br/>**Aturan:**<br/>① **JANGAN PERNAH** mengganti PIN atas inisiatif sendiri — sekalipun alasannya keamanan<br/>② Kalau AI menilai PIN perlu diganti → **TANYA BAPAK DULU**, jangan langsung ganti<br/>③ Kalau Bapak sendiri yang minta ganti → baru ganti, lalu **perbarui `PIN-UangKu.txt`** dan **beri tahu PIN barunya di chat**<br/>④ PIN ada di **DUA tempat** — `.env` (`LB_PIN`) dan secret Cloudflare (`PIN`). Ganti harus **keduanya**, kalau tidak → Bapak tidak bisa masuk |
 | **9** | 🔴 **ANGKA SALDO JANGAN DISINGKAT.** Bapak: *"jangan 25,5jt ini tidak memberi informasi yg tepat.. seharusnya ditulis 26.504.730,59"*. `rpRingkas()` sekarang = `rp2()` (angka penuh sampai sen). Angka panjang boleh **patah di titik ribuan**, **jangan** dipotong `…` |
 | **11** | 🧾 **BARIS JURNAL = SATU BARIS SAJA** (permintaan Bapak 13 Okt 2026). Susunan: **fund · tag · D/K · harga · ✕**. Fund ditulis **3 huruf** (`SINGKAT_FUND` + `singkatFund()`), tag emoji+3 huruf, D/K 1 huruf, **harga mengambil seluruh sisa lebar**. Lebar kolom dihitung `aturLebarBaris()` dari **lebar baris yang diukur**, bukan dari lebar jendela. Layar ≤ 340 px → kelas `tl-sempit` merapatkan jarak & padding. 🔴 **Singkatan fund HANYA untuk tampilan** — nilai `<option>` tetap **nama lengkap** supaya data & laporan tidak berubah |
 | **15** | 🔁 **PLUGIN RUTIN: KLIK = JURNAL LANGSUNG TERSEDIA.** Pola jurnal disimpan **sekali** saat membuat rutin (1–3 baris). Setiap jatuh tempo Bapak **klik rutin → sistem tampilkan jurnalnya sudah terisi** → **tinggal Save**. Angka **boleh dikoreksi** dulu kalau ada perubahan. 🔴 Pengingat **H-n** dari `remind_before_days` (Bapak pilih). 🔴 Barang habis pakai (galon, token PLN) → pakai rumus **Weighted Moving Average** (`recurring.ts` baris 975–1027); selisih dihitung **saat barang benar-benar diorder** — **≤ 2 hari diabaikan**, **> 3 hari → hitung ulang**. 🔴 **PENGINGAT HANYA DI HALAMAN RUTIN** — Dashboard **tidak** menampilkan peringatan; Dashboard hanya menampilkan item yang **Bapak pilih sendiri** (`monitor=1`) dengan nama + sisa hari. Rincian: `rencanakerja.md` **Bagian 18** |
@@ -488,6 +489,8 @@ akar semua bug. Di UangKu: **satu logika = satu berkas**. Yang lama **dihapus**.
 | **19b** | 🏷️ **TAG TANPA ARAH TETAP = BEBAS.** Tag yang `journal_type`-nya **kosong** (termasuk **tag BARU** yang dibuat dengan pilihan "— Bebas —") **boleh Debit maupun Kredit**. 🔴 Jangan mengunci tag hanya karena namanya tidak ada di `TAG_BEBAS` — itu bug nyata 19 Okt 2026 (tag baru langsung terkunci Kredit). Aturan: `bebas = TAG_BEBAS.includes(nama) OR journal_type bukan 'D'/'K'`. Wajib sama di `uangku.html` (`arahTetapTag`) **dan** `cloudflare/worker.js` (`siapkanBaris`) |
 | **20** | 🏷️ **TAG BOLEH DITAMBAH / DIUBAH / DIHAPUS — TAPI DENGAN PENGAMAN.** Halaman: **Pengaturan › Daftar Tag** (borang di bawah grid, konsep sama dengan `keuangan` Settings → TagsTab). Aksi server: `tambahTag` · `ubahTag` · `hapusTag`. **Pengaman wajib:** ① tag **sistem** (`is_system=1`) **tidak boleh** diubah/dihapus ② tag yang **masih dipakai transaksi** **tidak boleh** dihapus (aturan 9.7) ③ nama **tidak boleh kembar** ④ **ganti nama tag WAJIB ikut mengganti** kolom `tag` di `transactions` · `wishlist` · `shopping_list` · `recurring` — kalau tidak, catatan lama kehilangan tag (bug nyata sistem lama 9 Jul) ⑤ setiap tulis **wajib** masuk `audit_log` (aturan C6). 🔴 `uangku.html` (versi HP) **BACA SAJA** — penanda `BISA_TULIS = false`; `tools/bangun-cloud.cjs` menggantinya jadi `true` untuk halaman cloud |
 | **21** | 💵 **REIMBURSE DEBIT = PEMBAYARAN HUTANG (24 Okt 2026).** Form Catat menampilkan **hanya** induk tag **Hutang** yang belum lunas, dari seluruh bulan. Pilih induk → isi keterangan/sisa otomatis (boleh dikoreksi) → simpan **`transactions.loan_id` = id induk**. Sisa = jumlah induk − seluruh **Reimburse Debit aktif** yang menunjuk induk itu; status = **belum_diganti / dicicil / lunas**. Hutang lunas tidak muncul pada pilihan. 🔴 Server menolak Reimburse Debit tanpa `loanId` atau melebihi sisa. Batal/pulih mengubah status otomatis karena dihitung ulang dari transaksi aktif. Satu sumber aturan: `hitungHutang()` + `daftarHutang()` + `validasiReimburse()` di `cloudflare/worker.js`; panel formulir di `tools/bangun-cloud.cjs`. Jangan membuat perhitungan sisa kedua di halaman. |
+| **22** | 💰 **SALDO TERSIMPAN DI FORM CATAT (21 Nov 2026).** Sebelum jurnal baru disimpan, Ringkasan formulir menampilkan **saldo tersimpan** setiap fund yang dipilih — dimuat dari server saat formulir **dibuka**. 🔴 Kalau gagal dimuat → tulis **"Saldo tidak tersedia"**, **jangan** menebak/menghitung sendiri di halaman (aturan C2). Angka perubahan jurnal tetap ditampilkan **terpisah** dari saldo tersimpan — jangan dicampur. Ini **hanya tampilan bantu**; angka resmi tetap dari `core/saldo.ts` setelah jurnal tersimpan |
+| **23** | 🔓 **REPO PUBLIK — ANGKA SALDO & NAMA FUND ASLI DILARANG DI COMMIT (22 Nov 2026).** `prompt.md` · `rencanakerja.md` · `agents.md` · `CHANGELOG.md` · `panduan.md` **semua ikut masuk repo publik** `suwandhih/uangku`. Karena itu: ① di `prompt.md` Bagian 16, tabel 18 fund memakai nama **`Fund 1..18`** ② angka saldo pada dokumen **wajib dikosongkan / diganti contoh** sebelum commit ③ **tempat aman** untuk angka & nama asli = `data/` · `backups/` · `catatanAI.md` · aplikasi — semuanya **di-ignore git** ④ `PIN-UangKu.txt` · `.env` · `data/` · `backups/` · `uangku.html` · `lab-uang2.html` tetap **di-ignore git**. ⚠️ **Keadaan sekarang masih bocor:** `agents.md` Bagian 2, kepala `rencanakerja.md`, dan `CHANGELOG.md` masih memuat total saldo asli (kebiasaan lama). **Perlu keputusan Bapak:** dikosongkan, atau diterima apa adanya. Kalau AI melihat angka saldo asli di berkas yang ter-*track*, **tandai ke Bapak** — jangan diamkan (F5) |
 
 ### ⚠️ Dokumen sumber yang sudah dihapus — di mana isinya sekarang
 
@@ -1481,6 +1484,21 @@ flowchart TD
 □ Ganti strategi baru yang efisien, ATAU lapor Bapak dan minta arahan
 □ ❌ JANGAN ulangi cara yang sama berulang-ulang
 ```
+
+---
+
+### 🔼 Naik ke GitHub (aturan 28 Nov 2026)
+
+> Panduan lengkap: `akses github.md` · skrip: `tools/naik-github.cjs`
+
+| # | Aturan |
+|---|---|
+| **1** | **Satu perintah:** `npm run naik -- "pesan"` — periksa → uji → commit → push |
+| **2** | 🔴 **JANGAN pakai `-m` / `--flag`** — npm membuang argumen bertanda hubung. Pesan ditulis **paling depan** |
+| **3** | **Kunci GitHub TIDAK ditulis di berkas mana pun** — sudah ada di Credential Manager. Dilarang menaruh token di repo |
+| **4** | **Penjaga wajib hidup:** `git config core.hooksPath .githooks` — jangan `--no-verify` tanpa izin Bapak |
+| **5** | Dilarang `git add -f` berkas `.env` · `data/` · `PIN-UangKu.txt` · `uangku.html` |
+| **6** | Dilarang `git push --force` — riwayat bisa hilang |
 
 ---
 

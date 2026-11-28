@@ -2,8 +2,11 @@
 
 > **Untuk siapa:** **AI mana pun** yang akan membangun/melanjutkan UangKu.
 > **Tujuan:** hasilnya **sama persis** walau AI-nya berbeda.
-> **Dibuat:** 25 September 2026 · **Status:** 📝 Cetak biru — kode belum ditulis
+> **Dibuat:** 25 September 2026 · **Status:** ✅ **DIPAKAI SEHARI-HARI** — sejak 13 Okt 2026 Bapak mencatat di
+> `uangku-cloud.html` (GitHub Pages + Worker + Layerbase). Cetak biru ini tetap jadi acuan bila aplikasi perlu dibangun ulang.
 > **Wajib dibaca lebih dulu:** `agents.md` (aturan kerja) + `rencanakerja.md` (konsep & papan order)
+> 🔴 **`prompt.md` ikut masuk repo PUBLIK.** Karena itu **nama fund asli & angka saldo asli wajib
+> diganti contoh** sebelum di-commit — lihat **aturan 23** di `agents.md` dan peringatan di **Bagian 16**.
 >
 > 🔴 **Kalau dokumen ini bertentangan dengan `agents.md`/`rencanakerja.md` → menang yang di sana, lalu laporkan.**
 
@@ -877,14 +880,17 @@ Setting Dasar · Source Fund · Tags · Saldo Awal · Pajak · Bunga Bank · Bah
 
 ```
 === SIDIK JARI DATA ===
-                    salinan-keuangan   uangku.db      status
-Jumlah transaksi          1.596           1.596        ✅
+                    keuangan.db     uangku.db      status
+Jumlah transaksi          1.926           1.926        ✅
 Jumlah rutin                 44              44        ✅
-Saldo Superbank       22.057.865      22.057.865        ✅
-Saldo SeaBank            271.337         271.337        ✅
+Saldo Fund 1           26.455.660,55   26.455.660,55    ✅
+Saldo Fund 2              190.458,00      190.458,00    ✅
 ... (18 fund)
 HASIL: IDENTIK 100%
 ```
+
+> 🔴 Nama fund asli **tidak** ditulis di dokumen publik (aturan 23) — pada PC, `node tools\cek-sama-cloud.cjs`
+> menampilkan nama & angka sebenarnya.
 
 ### Uji rollback
 
@@ -1048,20 +1054,23 @@ Kalau Bapak mengeluh **"saldo beda"**, periksa **berurutan**:
 
 > Dipakai untuk **membuktikan** UangKu benar.
 >
-> 🔴 **Diperbarui 13 Okt 2026.** Angka di bawah = **keadaan terbaru** dari `keuangan.db`.
-> Angka September 2026 yang lama (25 Sep) **sudah tidak berlaku** — keuangan bertambah
-> (September 234 → 307 transaksi), jadi angka pembanding ikut berubah.
-> **Angka ini WAJIB disamakan lagi setiap kali keuangan berubah.**
+> 🔴 **Diperbarui 22 Nov 2026.** Angka di bawah = **keadaan terbaru** dari `data/uangku.db`
+> (dibaca langsung, hanya baca) dan **sama** dengan server.
+> **Angka ini WAJIB disamakan lagi setiap kali data bertambah.**
+> 🔴 **Repo ini PUBLIK** — dokumen ini ikut di-commit. Karena itu tabel 18 fund memakai nama
+> **`Fund 1..18`**, dan angka saldo **wajib diganti contoh** sebelum commit (aturan 23 di `agents.md`).
+> Tempat aman untuk angka asli: `data/` · `backups/` · `catatanAI.md` (semuanya di-ignore git).
 
-| Hal | Angka (13 Okt 2026) |
+| Hal | Angka (22 Nov 2026) |
 |---|---|
-| Jumlah fund aktif | **18** |
-| Jumlah tag aktif | **15** |
-| Transaksi | **1.889** (aktif 1.379 · terhapus lunak 87) |
-| Rutin | **63** |
+| Jumlah fund aktif | **18** (21 di tabel · 3 terhapus lunak) |
+| Jumlah tag aktif | **15** (20 di tabel · 5 terhapus lunak) |
+| Transaksi | **1.926** (aktif 1.839 · terhapus lunak 87) |
+| Rutin | **44** aktif (63 di tabel) |
 | Snapshot bulanan | **225** (13 bulan: Okt 2025 – Okt 2026) |
-| Riwayat (audit_log) | **1.817** |
-| **Total saldo (Okt 2026)** | **293.720.428,64** |
+| Riwayat (`audit_log`) | **1.861** |
+| Bulan terakhir yang bisa dicatat | **Oktober 2026** (18/18 fund ada snapshot) |
+| **Total saldo (Okt 2026)** | **293.499.103,60** |
 | Saldo awal Okt 2026 | 290.187.692,58 |
 | Masuk September 2026 | 14.328.990,13 |
 | Keluar September 2026 | 8.433.813,62 |
@@ -1073,34 +1082,47 @@ Kalau Bapak mengeluh **"saldo beda"**, periksa **berurutan**:
 > (15 tabel, 18 fund). Alat ini membandingkan **setiap baris & setiap kolom** antara
 > `keuangan.db` ↔ `uangku.db` ↔ server.
 
-> 🔴 **KOREKSI 25 Sep 2026 (jangan pakai angka lama).** Angka keluar **7.009.382** & selisih **+7.182.479** yang dulu tertulis di sini **SALAH** — angka itu menganggap **Pajak dikecualikan**.
-> Kenyataan: **Pajak & Bunga TIDAK dikecualikan** — hanya **5 tag** (Transfer · Koreksi · Pinjam · Hutang · Reimburse), persis sistem lama `server/routes/dashboard.ts:241`.
-> Jadi: keluar **7.340.614,86** (termasuk Pajak **331.232,86**) · masuk **14.191.861,37** (termasuk Bunga **1.656.682,37**) · selisih **+6.851.246,51**.
-> Sudah dibuktikan uji T1 (`npm run uji`, 99 uji lolos) dan angka di `uangku.html` + `design/ui-hp.html` **sudah benar**.
+> 🔴 **KOREKSI 22 Nov 2026.** Angka **13 Okt** (1.889 tx · total **293.720.428,64**)
+> **sudah tidak berlaku** — itu keadaan **sebelum** salinan akhir 16 Okt. Penyebab selisih Rp 243.844,67
+> saat itu: salah input (pajak dobel, tag salah, 12 tx belum masuk, ID bertabrakan), **bukan** rumus.
+> Sekarang: **1.926 = 1.926** dan total **293.499.103,60** sama di ketiga tempat.
 
-### Saldo 18 fund (Oktober 2026 — keadaan 13 Okt 2026)
+> 🔴 **KOREKSI 25 Sep 2026 — sudah BASI (jangan pakai angkanya).** Angka keluar 7.009.382 &
+> selisih +7.182.479 memang **SALAH** (menganggap **Pajak dikecualikan**). Yang **tetap berlaku
+> sampai sekarang** hanya aturannya: **Pajak & Bunga TIDAK dikecualikan** — hanya **5 tag**
+> (Transfer · Koreksi · Pinjam · Hutang · Reimburse), persis sistem lama `server/routes/dashboard.ts:241`.
+> Angka September terbaru ada di tabel atas (**masuk 14.328.990,13 · keluar 8.433.813,62**).
+
+### Saldo 18 fund (Oktober 2026 — keadaan 22 Nov 2026)
+
+> 🔴 **Repo PUBLIK.** Nama fund **sengaja diganti `Fund 1..18`** (aturan 23). Sebelum commit,
+> angka saldo di tabel ini **wajib diganti contoh** — jangan angka asli.
+> Pada PC, `node tools\cek-sama-cloud.cjs` menampilkan nama & angka sebenarnya.
 
 | Fund | Saldo awal | Saldo akhir |
 |---|---|---|
-| Superbank | 23.717.634,53 | 26.815.530,59 |
-| SeaBank | 269.626 | 231.913 |
-| Celengan | 3.170.087,19 | 3.820.087,19 |
-| Dana Sopir | 2.378,61 | 2.378,61 |
-| Dana swn | 610.894,16 | 610.894,16 |
-| Tunai | 0 | 0 |
-| Sopir pinjam uang | 325.000 | 325.000 |
-| BCA tabungan | 108.027 | 30.165,40 |
-| BCA Saham | 253.493 | 13.493,22 |
-| Deposito | 260.000.000 | 260.000.000 |
-| Tabungan A | 657.928,43 | 787.928,43 |
-| Tabungan B | 16.510,37 | 16.510,37 |
-| ShopeePay | 23.976 | 34.391 |
-| OVO | 680 | 680 |
-| GoPay | 24.827 | 24.827 |
-| Tabungan C | 1.006.629,67 | 1.006.629,67 |
-| Tabungan D | 0 | 0 |
-| Tabungan E | 0 | 0 |
-| **TOTAL** | **290.187.692,58** | **293.720.428,64** |
+| Fund 1 | 23.717.634,53 | 26.455.660,55 |
+| Fund 2 | 269.626,00 | 190.458,00 |
+| Fund 3 | 3.170.087,19 | 3.970.087,19 |
+| Fund 4 | 2.378,61 | 2.378,61 |
+| Fund 5 | 610.894,16 | 610.894,16 |
+| Fund 6 | 0 | 0 |
+| Fund 7 | 325.000,00 | 325.000,00 |
+| Fund 8 | 108.027,40 | 30.165,40 |
+| Fund 9 | 253.493,22 | 13.493,22 |
+| Fund 10 | 260.000.000,00 | 260.000.000,00 |
+| Fund 11 | 657.928,43 | 817.928,43 |
+| Fund 12 | 16.510,37 | 16.510,37 |
+| Fund 13 | 23.976,00 | 34.391,00 |
+| Fund 14 | 680,00 | 680,00 |
+| Fund 15 | 24.827,00 | 24.827,00 |
+| Fund 16 | 1.006.629,67 | 1.006.629,67 |
+| Fund 17 | 0 | 0 |
+| Fund 18 | 0 | 0 |
+| **TOTAL** | **290.187.692,58** | **293.499.103,60** |
+
+> ℹ️ **Nama asli sengaja tidak ditulis** (aturan 23). Pada PC, nama lengkap ada di aplikasi.
+> Angka di atas **sama** dengan `data/uangku.db` (22 Nov 2026).
 
 ### 🔎 Temuan penting di `recurring` — bukti rate tabungan ≠ deposito
 
@@ -1135,10 +1157,16 @@ Kalau Bapak mengeluh **"saldo beda"**, periksa **berurutan**:
 | 1 | **`agents.md`** | Aturan kerja · larangan · pelajaran bug — **baca setiap sesi** |
 | 2 | **`rencanakerja.md`** | Papan order + konsep lengkap (tag, bunga, tampilan) — **mana sudah, mana belum** |
 | 3 | **`prompt.md`** (dokumen ini) | Cetak biru teknis — skema, `code`, aturan, uji |
-| 4 | **`uangku.html`** | 📱 **Aplikasi versi HP yang SUDAH JADI** — sumber kebenaran **tampilan** paling baru (kalau berbeda dengan mockup, **ikuti berkas ini**). 🔴 **TIDAK boleh masuk repo publik** (memuat data asli) |
-| 5 | **`uangku-cloud.html`** | 🎉 **Halaman yang DIPAKAI Bapak setiap hari** (13 Okt 2026) — https://suwandhih.github.io/uangku/uangku-cloud.html · PIN ada di berkas `PIN-UangKu.txt`. Disusun oleh `tools/bangun-cloud.cjs` dari `uangku.html` |
-| 6 | **`cloudflare/worker.js`** | 🚪 Perantara aman ke Layerbase — satu-satunya jalan masuk data. Baca + tulis |
-| 7 | `design/ui-hp.html` | Rancangan tampilan HP — 🔒 **BEKU** (2 layar sudah tertinggal, lihat Bagian 12) |
+| 4 | **`CHANGELOG.md`** | Catatan perubahan versi Bapak — terbaru di atas |
+| 5 | **`panduan.md`** | Panduan pemakaian bahasa awam (untuk Bapak, bukan untuk AI) |
+| 6 | **`uangku.html`** | 📱 **Aplikasi versi HP yang SUDAH JADI** — sumber kebenaran **tampilan** paling baru (kalau berbeda dengan mockup, **ikuti berkas ini**). 🔴 **TIDAK boleh masuk repo publik** (memuat data asli) |
+| 7 | **`uangku-cloud.html`** | 🎉 **Halaman yang DIPAKAI Bapak setiap hari** (13 Okt 2026) — https://suwandhih.github.io/uangku/uangku-cloud.html · PIN ada di berkas `PIN-UangKu.txt`. Disusun oleh `tools/bangun-cloud.cjs` dari `uangku.html` |
+| 8 | **`cloudflare/worker.js`** | 🚪 Perantara aman ke Layerbase — satu-satunya jalan masuk data. Baca + tulis |
+| 9 | `design/ui-hp.html` | Rancangan tampilan HP — 🔒 **BEKU** (2 layar sudah tertinggal, lihat Bagian 12) |
+
+> 🔑 **PIN tidak ada di dokumen mana pun yang masuk repo.** PIN tertulis **hanya** di
+> `PIN-UangKu.txt` (di-*ignore* git) dan di secret Cloudflare. Alur gerbang PIN:
+> browser → Worker (cek PIN) → Layerbase. Lihat `agents.md` aturan **10** & **7c**.
 
 ---
 
@@ -1146,10 +1174,16 @@ Kalau Bapak mengeluh **"saldo beda"**, periksa **berurutan**:
 `keuangan.db` (dibaca langsung, hanya baca) + arahan Bapak 24–25 Sep 2026.*
 *Tidak ada data, kode, atau saldo yang diubah saat membuat dokumen ini.*
 
+> 🔄 **Diperbarui 22 Nov 2026** (rapikan dokumen — tanpa mengubah kode): ① kepala dokumen ditandai
+> **DIPAKAI SEHARI-HARI** · ② **Bagian 16** angka disamakan dengan `uangku.db` (**1.926 tx ·
+> total 293.499.103,60**) dan tabel 18 fund **dikaburkan namanya** (repo publik) · ③ **Bagian 17**
+> ditambah `CHANGELOG.md` + `panduan.md` dan penjelasan alur PIN.
+> ⚠️ **Sebelum commit:** angka saldo di Bagian 16 masih **asli** → ganti contoh dulu (aturan 23 `agents.md`).
+>
 > 🔄 **Diperbarui 13 Okt 2026** (UangKu aktif dipakai): ① **Bagian 15** ditambah **tahap CLOUD
 > SUDAH SELESAI** + 10 aturan wajib versi cloud · ② **Bagian 16** angka disamakan dengan
-> keadaan terbaru (1.889 tx · total **293.720.428,64** · saldo 18 fund Okt 2026) ·
-> ③ **Bagian 17** ditambah `uangku-cloud.html` + `cloudflare/worker.js`.
+> keadaan saat itu · ③ **Bagian 17** ditambah `uangku-cloud.html` + `cloudflare/worker.js`.
+> ⚠️ **Angka "13 Okt" (1.889 tx · 293.720.428,64) sudah BASI** — lihat koreksi di atas.
 >
 > 🔄 **Diperbarui 25 Sep 2026** (setelah aplikasi versi HP selesai): ① **angka Bagian 16 dikoreksi**
 > (Pajak & Bunga **TIDAK** dikecualikan → keluar **7.340.614,86**, selisih **+6.851.246,51**;

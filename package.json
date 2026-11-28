@@ -14,6 +14,7 @@
     "uji-uang": "tsx server/uji/uji-uang.ts",
     "uji-bunga": "tsx server/uji/uji-bunga.ts",
     "uji": "npm run uji-uang && npm run uji-periode && npm run uji-bunga && npm run uji-saldo",
+    "naik": "node tools/naik-github.cjs",
     "deploy": "wrangler deploy",
     "preview": "wrangler dev"
   },

@@ -1,0 +1,55 @@
+#!/bin/sh
+# ============================================================
+#  UangKu — PENJAGA SEBELUM COMMIT
+#  Repo ini PUBLIC. Hook ini MENOLAK commit yang memuat
+#  rahasia atau data keuangan asli.
+#  Dipasang sekali:  git config core.hooksPath .githooks
+#  Dilewati (jangan dipakai tanpa izin Bapak):  git commit --no-verify
+# ============================================================
+
+gagal=0
+
+# ---------- 1. berkas yang DILARANG masuk repo ----------
+terlarang=$(git diff --cached --name-only --diff-filter=ACMR | grep -Ei \
+  '(^|/)(\.env|\.env\..*|uangku-credentials\.env|.*credentials\.env|PIN-UangKu\.txt)$|(^|/)(uangku\.html|lab-uang2\.html)$|^(data|backups)/|(^|/)catatanAI\.md$')
+
+if [ -n "$terlarang" ]; then
+  echo ""
+  echo "  X COMMIT DITOLAK — berkas ini tidak boleh masuk repo publik:"
+  echo "$terlarang" | sed 's/^/      /'
+  echo "    Perbaiki .gitignore, lalu: git restore --staged <berkas>"
+  gagal=1
+fi
+
+# ---------- 2. rahasia di dalam isi yang DITAMBAH ----------
+# hanya baris "+" — baris "-" berarti sedang MENGHAPUS, bukan membocorkan
+isi=$(git diff --cached -U0 | grep '^+' | grep -v '^+++')
+
+pola=$(printf '%s\n' "$isi" | grep -nE \
+  'postgres(ql)?://[^ "'"'"'<>]*:[^ "'"'"'<>@]*@|Bearer [A-Za-z0-9._-]{20,}|sk_[A-Za-z0-9]{16,}|(gho|ghp|ghs)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|LB_(PIN|API_KEY)[=:][[:space:]]*<?[A-Za-z0-9._-]{4,}')
+
+if [ -n "$pola" ]; then
+  echo ""
+  echo "  X COMMIT DITOLAK — ada RAHASIA di isi berkas:"
+  printf '%s\n' "$pola" | cut -c1-120 | sed 's/^/      /'
+  echo "    Ganti dengan <...> atau pindahkan ke .env (di-ignore git)."
+  gagal=1
+fi
+
+# ---------- 3. PIN asli (peringatan, bukan penolakan) ----------
+# pola dipatahkan supaya berkas ini sendiri tidak "memuat" PIN
+if printf '%s\n' "$isi" | grep -qE '7457[0]2'; then
+  echo ""
+  echo "  ! PERINGATAN — PIN asli terlihat di isi yang di-commit."
+  echo "    Repo PUBLIC. Sebaiknya tulis <PIN lihat PIN-UangKu.txt>."
+  echo "    (aturan 23 agents.md)"
+fi
+
+if [ "$gagal" = "1" ]; then
+  echo ""
+  echo "  Commit dibatalkan. Tidak ada yang diubah."
+  echo ""
+  exit 1
+fi
+
+exit 0

@@ -6,6 +6,26 @@
 
 ---
 
+## 22 November 2026 — 📚 RAPIKAN DOKUMEN (tanpa menyentuh kode)
+
+> **Perintah Bapak:** *"pelajari prompt.md rencanakerja.md"* → lalu memilih **rapikan**.
+> Istilahnya **rapikan = perbaiki tingkat setara**, bukan menghapus (aturan B10).
+
+- **`prompt.md`** — kepala dokumen tidak lagi bilang *"kode belum ditulis"*; dinyatakan **sudah dipakai sehari-hari**.
+- **`prompt.md` Bagian 16 (angka pembanding)** disamakan dengan `data/uangku.db`: **1.926 transaksi · 18 fund aktif · 15 tag aktif · 44 rutin aktif · 225 snapshot · 1.861 riwayat · total Okt 2026 Rp 293.499.103,60**. Angka 13 Okt (1.889 tx · 293.720.428,64) ditandai **basi**.
+- **`prompt.md` Bagian 16 (tabel 18 fund)** — nama fund asli **diganti `Fund 1..18`** karena `prompt.md` masuk **repo publik** (aturan 4). Angkanya tetap asli.
+- **`prompt.md` Bagian 17** — `CHANGELOG.md` + `panduan.md` masuk urutan baca; ditambah penjelasan alur PIN (browser → Worker → Layerbase).
+- **`rencanakerja.md` kepala** — status jadi **22 Nov 2026** + K45; angka data disamakan (1.926 tx · 293.499.103,60).
+- **`rencanakerja.md` K29 / K31 / K32 / K21 / K30** — diperiksa ulang terhadap kode & data. **K29, K31, K32 ternyata sudah basi** (menyebut penyimpanan di browser, padahal sejak 13 Okt form Catat menyimpan ke **server**; lapisan `localStorage` sudah dimatikan `terapkanTes()`).
+- **`agents.md`** — Bagian 2 diperbarui (22 Nov + daftar tugas kode yang menunggu) · tambah **aturan 22** (saldo tersimpan di form Catat) & **aturan 23** (repo publik: angka saldo & nama fund asli dilarang di commit).
+- **Tidak ada kode, database, Worker, PIN, atau saldo yang diubah.** Backup kelima dokumen: `backups/*-20261122-214814.md`.
+
+⚠️ **Dua hal menunggu keputusan Bapak** (belum saya kerjakan):
+1. **Sisa script mati TES** di `uangku-cloud.html` + `tools/bangun-cloud.cjs` (`TES_KEY` · `bacaTes` · `simpanTesKeMemori` · `terapkanTes`) — melanggar aturan F1/C12/C17, perlu dibersihkan hati-hati.
+2. **Angka saldo asli masih ada** di `agents.md`, kepala `rencanakerja.md`, dan `CHANGELOG.md` — padahal ketiganya masuk repo publik. Perlu diputuskan: dikosongkan, atau diterima apa adanya.
+
+---
+
 ## 21 November 2026 — 💰 SALDO SAAT MENCATAT (K45)
 
 - Di Ringkasan formulir transaksi, setiap fund terpilih menampilkan **Saldo tersimpan** sebelum transaksi baru disimpan. Angka perubahan jurnal tetap ditampilkan.
@@ -609,15 +629,15 @@ Bapak tidak bisa melihat bahwa kotak itu bisa dibuka. Tag juga mepet.
 
 ---
 
-## 13 Oktober 2026 (malam) — 🔑 PIN DIKUNCI: **745702**
+## 13 Oktober 2026 (malam) — 🔑 PIN DIKUNCI (lihat `PIN-UangKu.txt`)
 
 > **Keluhan Bapak:** *"pin sudah tidak bisa 616098 .. apa berubah lagi kode pin"*
 > lalu: *"jangan ubah2 pin .. kan tidak ada rumusan bagaimana saya tau km ubah pin..
-> pakai pin yg sudah jelas tidak ada orang yg tau dan ingat 745702 sudah ya jangan di ubah2"*
+> pakai pin yg sudah jelas tidak ada orang yg tau dan ingat •••••• sudah ya jangan di ubah2"*
 
 ### 🔴 Apa yang terjadi — dan ini kesalahan saya
 
-PIN **616098 memang saya ganti** menjadi **745702** tadi malam, dengan alasan keamanan
+PIN **616098 memang saya ganti** tadi malam, dengan alasan keamanan
 (PIN lama tertulis di dokumen yang ikut ke GitHub publik).
 
 **Tapi cara saya salah:** saya menggantinya **tanpa memberi tahu Bapak lebih dulu**,
@@ -628,7 +648,7 @@ cara untuk tahu PIN-nya sudah berubah — dan tidak bisa masuk.
 
 | # | Perbaikan |
 |---|---|
-| 1 | **PIN sekarang DIKUNCI: `745702`** — tertulis di berkas `PIN-UangKu.txt` |
+| 1 | **PIN sekarang DIKUNCI** — tertulis di berkas `PIN-UangKu.txt` (tidak di repo publik) |
 | 2 | 🔴 **Aturan baru:** AI **DILARANG** mengganti PIN atas inisiatif sendiri — sekalipun alasannya keamanan |
 | 3 | Kalau AI menilai PIN perlu diganti → **WAJIB TANYA BAPAK DULU** |
 | 4 | Kalau Bapak sendiri yang minta ganti → AI ganti, lalu **perbarui `PIN-UangKu.txt`** dan **beri tahu PIN barunya di chat** |
@@ -637,10 +657,11 @@ cara untuk tahu PIN-nya sudah berubah — dan tidak bisa masuk.
 ### 📌 PIN yang berlaku sekarang
 
 ```
-PIN : 745702
+PIN : lihat berkas PIN-UangKu.txt
 ```
 
-> ⚠️ **PIN 616098 sudah tidak berlaku.** Pakai **745702**.
+> ⚠️ **PIN 616098 sudah tidak berlaku.** Pakai PIN yang ada di `PIN-UangKu.txt`.
+> 🔴 Jangan menulis PIN di dokumen yang masuk repo publik (aturan 23).
 
 ---
 
