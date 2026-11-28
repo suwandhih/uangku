@@ -374,7 +374,8 @@ body{
   <button id="btnRiwayat" hidden title="Riwayat">Riwayat</button>
   <button id="btnAdd" hidden title="Tambah transaksi" class="plus">＋</button>
   <button id="btnEdit" hidden title="Ubah transaksi" disabled>✎</button>
-  <button id="btnHapus" hidden title="Hapus transaksi" disabled>✕</button>
+  <button id="btnHapus" hidden title="Hapus transaksi" disabled>✕</button><!-- mulai:cloud-rutin -->
+  <button type="button" id="btnRutin" hidden title="Jadikan rutin" aria-label="Jadikan rutin" disabled>🔁</button><!-- akhir:cloud-rutin -->
 </div>
 
 <!-- ---------------------------- DASHBOARD ---------------------------- -->
@@ -415,6 +416,7 @@ body{
     <form id="rutinForm">
       <h2 id="rutinJudul"></h2>
       <p id="rutinGalat" role="alert" hidden></p>
+      <p id="rutinMuat" role="status" hidden></p>
       <fieldset id="rutinKolom"></fieldset>
       <div class="rutin-aksi">
         <button type="button" class="btn-kecil" id="rutinTutup">Batal</button>
@@ -482,17 +484,17 @@ body{
 }
 /* ✎ Edit & ✕ Hapus — sejajar dengan Riwayat & ＋ (order Bapak 15 Okt 2026).
    ABU-ABU = belum ada baris dipanggil · HITAM = sudah ada baris dipanggil. */
-#btnEdit,#btnHapus{
+/* mulai:cloud-rutin */#btnRutin,/* akhir:cloud-rutin */#btnEdit,#btnHapus{
   border:1px solid #ddd; background:none; color:#aaa; font-size:15px;
   line-height:1; padding:4px 9px; border-radius:6px;
 }
 /* 🔴 HITAM 100% saat baris dipanggil (permintaan Bapak 15 Okt 2026:
    *"seharusnya warna hitam 100%"*). Jangan pakai opacity — opacity membuat
    tombol terlihat abu tipis walau warnanya sudah hitam. */
-#btnEdit.siap,#btnHapus.siap{
+/* mulai:cloud-rutin */#btnRutin.siap,/* akhir:cloud-rutin */#btnEdit.siap,#btnHapus.siap{
   border-color:#000; color:#000; font-weight:700; opacity:1;
 }
-#btnEdit:disabled,#btnHapus:disabled{opacity:.45; cursor:default}
+/* mulai:cloud-rutin */#btnRutin:disabled,/* akhir:cloud-rutin */#btnEdit:disabled,#btnHapus:disabled{opacity:.45; cursor:default}
 /* baris pajak otomatis — angka hitungan sistem, boleh dikoreksi Bapak */
 .tl-jml.auto{border-color:#111; font-weight:700}
 /* 💬 pesan singkat — muncul di bawah, hilang sendiri, tidak perlu diklik */
@@ -563,8 +565,8 @@ input.sandi{-webkit-text-security:disc; text-security:disc}
    Bug nyata 15 Okt 2026: aturan prefers-color-scheme membuat tombol ✎ ✕
    menjadi PUTIH di atas latar PUTIH (komputer bertema gelap, aplikasi terang)
    → tombol nyaris tak terlihat. Karena itu hanya html.dark yang dipakai. */
-html.dark #btnEdit,html.dark #btnHapus{border-color:#333; color:#666}
-html.dark #btnEdit.siap,html.dark #btnHapus.siap{border-color:#fff; color:#fff; opacity:1}
+/* mulai:cloud-rutin */html.dark #btnRutin,/* akhir:cloud-rutin */html.dark #btnEdit,html.dark #btnHapus{border-color:#333; color:#666}
+/* mulai:cloud-rutin */html.dark #btnRutin.siap,/* akhir:cloud-rutin */html.dark #btnEdit.siap,html.dark #btnHapus.siap{border-color:#fff; color:#fff; opacity:1}
 html.dark .pesan{background:#eee; color:#000; border-color:#eee}
 html.dark .pesan.salah{background:#000; color:#ff6b6b; border-color:#ff6b6b}
 </style>
@@ -612,6 +614,28 @@ var KAMUS = {
   'Coba lagi':'Try again','Belum ada rutin aktif.':'No active recurring items.',
   'Tidak ada di halaman ini.':'None on this page.','Halaman':'Page','Sebelumnya':'Previous','Berikutnya':'Next',
   'alarm aktif':'active reminders',
+  'Jadikan rutin':'Make recurring','Pembayaran rutin':'Recurring payment',
+  'Rutin dari Transaksi':'Recurring from Transaction','Tambah Rutin':'Add Recurring',
+  'Jatuh tempo berikutnya':'Next due date','Rutin tersimpan.':'Recurring item saved.',
+  'Tanggal target':'Target day','Bulanan':'Monthly','Tanpa':'None',
+  'Frekuensi':'Frequency','Harian':'Daily','Mingguan':'Weekly','Tahunan':'Yearly',
+  'Memuat transaksi…':'Loading transaction…','Isian rutin tidak bisa dimuat.':'Could not load the recurring form.',
+  'Transaksi tanggal {tanggal} dicatat sebagai pembayaran pertama; setelah itu koreksi lewat batalkan lalu catat kembali dari Rutin.':
+    'The transaction dated {tanggal} counts as the first payment. To correct it later, cancel it and record it again from Recurring.',
+  'Jatuh tempo sudah lewat. Rutin akan muncul di Perlu Diproses.':
+    'This due date has passed. The recurring item will appear under Needs attention.',
+  'Jika tanggal dikosongkan, jatuh tempo berikutnya dihitung dari tanggal transaksi dan jadwal di atas.':
+    'If left blank, the next due date is calculated from the transaction date and the schedule above.',
+  'Rutin tersimpan, tetapi daftar Transaksi belum dimuat ulang. Muat ulang aplikasi untuk memperbaruinya.':
+    'Recurring item saved, but the transaction list could not be refreshed. Reload the app to update it.',
+  'Transaksi tidak ditemukan.':'Transaction not found.',
+  'Transaksi ini sudah menjadi pembayaran rutin.':'This transaction is already a recurring payment.',
+  'Transaksi atau jurnal dalam grupnya sudah dibatalkan.':'The transaction or an entry in its group was canceled.',
+  'Transaksi historis tidak bisa dijadikan rutin.':'Historical transactions cannot be made recurring.',
+  'Grup transaksi berisi terlalu banyak baris jurnal untuk dijadikan rutin.':'This transaction group has too many entries to make recurring.',
+  'Dua jurnal bukan pasangan dengan arah berlawanan dan fund berbeda.':'The entries do not form an opposite-direction pair with different funds.',
+  'Jatuh tempo berikutnya harus setelah tanggal transaksi.':'The next due date must be after the transaction date.',
+  'Transaksi ini sudah berubah atau sudah menjadi rutin. Muat ulang.':'This transaction has changed or is already recurring. Reload the app.',
 /* akhir:cloud-rutin */  'Bahasa':'Language','Daftar Istilah':'Glossary','Tentang':'About',
   'Bulan Baru':'New month','Bulan terakhir':'Last month','Bulan berikutnya':'Next month',
   'Buka bulan baru':'Open new month','Buka bulan baru?':'Open a new month?',
@@ -844,6 +868,15 @@ var BAGIAN_RUTIN = [
   { status: 'akan', judul: 'Akan Datang', ikon: '🟢' }
 ];
 
+function pembayaranRutin(x) {
+  return Boolean(x && typeof x.catatan === 'string' && x.catatan.startsWith('grup:rutin:'));
+}
+
+function bolehJadikanRutin(x) {
+  return Boolean(layar === 'tx' && x && !pembayaranRutin(x) &&
+    document.querySelector('#txDaftar tr[data-tx="' + x.id + '"]'));
+}
+
 function tampilAlarmRutin() {
   var lencana = document.getElementById('rutinBadge');
   var jumlah = daftarRutin.alarm;
@@ -880,6 +913,18 @@ function muatRutin(nomor) {
     daftarRutin.gagal = true;
     if (nomor === 1) { daftarRutin.alarm = 0; tampilAlarmRutin(); }
     if (layar === 'rutin') gbrRutin();
+  });
+}
+
+function muatRutinBaru(id) {
+  var versi = daftarRutin.versi + 1;
+  return muatRutin(1).then(function () {
+    var hasil = daftarRutin.hasil;
+    if (versi !== daftarRutin.versi || layar !== 'rutin' || !hasil ||
+        hasil.item.some(function (item) { return Number(item.id) === id; })) return;
+    // Daftar Worker diurutkan berdasarkan ID naik; rutin baru ada di halaman terakhir.
+    var terakhir = Math.ceil(hasil.halaman.total / hasil.halaman.batas);
+    if (terakhir > 1) return muatRutin(terakhir);
   });
 }
 
@@ -996,12 +1041,13 @@ function kolomJadwalRutin(r, pilihan) {
     '<p id="rutinNamaStatus" role="status"></p>' +
     pilihan('Jenis rutin', 'prediction_mode', r.prediction_mode || 'fixed', [['fixed','Tetap'],['auto','Tidak menentu']]) +
     '<div id="rutinJadwal">' +
-    pilihan('Frekuensi', 'frequency', r.frequency || 'monthly', [['daily','Harian'],['weekly','Mingguan'],['monthly','Bulanan'],['yearly','Tahunan']]) +
+    pilihan(t('Frekuensi'), 'frequency', r.frequency || 'monthly', [['daily',t('Harian')],['weekly',t('Mingguan')],['monthly',t('Bulanan')],['yearly',t('Tahunan')]]) +
     pilihan('Interval (setiap berapa siklus)', 'interval', r.interval == null ? 1 : r.interval, null, 'type="number" min="1" step="1" required') +
     pilihan('Hari mingguan', 'hari_mingguan', r.frequency === 'weekly' ? (r.target_day ?? '') : 1, pekan) +
-    pilihan('Tanggal target', 'target_day', r.frequency !== 'weekly' ? (r.target_day ?? (r.id ? '' : -1)) : -1, hari) +
-    pilihan(r.last_paid_date ? 'Jatuh tempo berikutnya' : 'Jatuh tempo pertama', 'next_due_date', r.next_due_date, null,
-      'type="date" ' + (r.last_paid_date ? 'disabled' : 'required')) +
+    pilihan(t('Tanggal target'), 'target_day', r.frequency !== 'weekly' ? (r.target_day ?? (r.id ? '' : -1)) : -1, hari) +
+    pilihan(t(r.last_paid_date || r.sourceTransactionId ? 'Jatuh tempo berikutnya' : 'Jatuh tempo pertama'), 'next_due_date', r.next_due_date, null,
+      'type="date" ' + (r.last_paid_date ? 'disabled' : r.sourceTransactionId ? 'aria-describedby="rutinDasarTanggal"' : 'required')) +
+    (r.sourceTransactionId ? '<small id="rutinDasarTanggal">' + esc(t('Jika tanggal dikosongkan, jatuh tempo berikutnya dihitung dari tanggal transaksi dan jadwal di atas.')) + '</small>' : '') +
     (r.last_paid_date ? '<small>Jika jadwal diubah, penyesuaian dimulai dari jatuh tempo berikutnya.</small>' : '') +
     '</div></div>';
 }
@@ -1010,7 +1056,7 @@ function kolomPolaRutin(r, pilihan) {
   var dana = [['','Pilih fund']].concat(FUND().map(function (f) { return [f.id, f.nama]; }));
   var tag = [['','Pilih tag']].concat((B() ? B().tag : []).map(function (g) { return [g.nama, g.nama]; }));
   var pengingat = r.remind_before_days == null ? 0 : Number(r.remind_before_days);
-  var opsiPengingat = [[0,'Tanpa'],[1,'H-1'],[2,'H-2'],[3,'H-3']];
+  var opsiPengingat = [[0,t('Tanpa')],[1,'H-1'],[2,'H-2'],[3,'H-3']];
   if (pengingat > 3) opsiPengingat.push([pengingat,'H-' + pengingat + ' (tersimpan)']);
   var tagTujuan = r.transfer_target_tag || 'Transfer';
   return '<div class="tl-card"><h3>Pola jurnal</h3>' +
@@ -1024,7 +1070,7 @@ function kolomPolaRutin(r, pilihan) {
       [['','Tanpa baris lawan']].concat(pilihanRutinLama(dana, r.transfer_target_fund_id).slice(1))) +
     pilihan('Tag tujuan', 'transfer_target_tag', tagTujuan, pilihanRutinLama(tag, tagTujuan), 'required') +
     '<small>Tag Bunga menambahkan baris Pajak bila memenuhi aturan pajak.</small>' +
-    pilihan('Pengingat', 'remind_before_days', pengingat, opsiPengingat) + '</div>';
+    pilihan(t('Pengingat'), 'remind_before_days', pengingat, opsiPengingat) + '</div>';
 }
 
 function pasangFormRutin() {
@@ -1033,6 +1079,7 @@ function pasangFormRutin() {
   var kolom = document.getElementById('rutinKolom');
   var judul = document.getElementById('rutinJudul');
   var galat = document.getElementById('rutinGalat');
+  var muat = document.getElementById('rutinMuat');
   var kabar = document.getElementById('rutinKabar');
   var save = document.getElementById('rutinSave');
   var tutup = document.getElementById('rutinTutup');
@@ -1040,7 +1087,7 @@ function pasangFormRutin() {
   var kirim = null;
   var generasi = 0;
 
-  function pesanGalat(teks) { galat.textContent = teks; galat.hidden = !teks; }
+  function pesanGalat(teks) { galat.textContent = t(teks); galat.hidden = !teks; }
   function kunci(nilai) {
     sibuk = nilai;
     kolom.disabled = save.disabled = tutup.disabled = nilai;
@@ -1048,30 +1095,41 @@ function pasangFormRutin() {
   }
   function buka(teks) {
     ++generasi;
-    judul.textContent = teks;
+    judul.textContent = t(teks);
     kolom.innerHTML = '';
+    kolom.onchange = null;
     pesanGalat('');
-    kabar.hidden = true;
-    save.hidden = true;
+    muat.hidden = kabar.hidden = save.hidden = true;
     kirim = null;
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
   }
   function jalankan(aksi, isi) {
     if (sibuk) return;
     pesanGalat('');
     kunci(true);
-    panggilServer(aksi, isi).then(function () {
-      kabar.textContent = aksi === 'rutinSimpan' ? 'Rutin tersimpan.' : 'Rutin dinonaktifkan.';
+    panggilServer(aksi, isi).then(function (hasil) {
+      kabar.textContent = t(aksi === 'rutinSimpan' ? 'Rutin tersimpan.' : 'Rutin dinonaktifkan.');
       kabar.hidden = false;
       kunci(false);
       dialog.close();
-      muatRutin(daftarRutin.nomor);
+      if (!isi.source_transaction_id) return muatRutin(daftarRutin.nomor);
+      document.getElementById('rutinTambah').focus();
+      var idBaru = Number(hasil.id);
+      return muatDariServer(1, idBaru).catch(function () {
+        kabar.textContent = t('Rutin tersimpan, tetapi daftar Transaksi belum dimuat ulang. Muat ulang aplikasi untuk memperbaruinya.');
+        return muatRutinBaru(idBaru);
+      });
     }, function (e) { pesanGalat(e.message); kunci(false); });
   }
 
   function ubah(r) {
-    buka(r.id ? 'Ubah Rutin' : 'Tambah Rutin');
-    kolom.innerHTML = kolomJadwalRutin(r, kontrolRutin) + kolomPolaRutin(r, kontrolRutin) + (r.id
+    var dariTransaksi = Boolean(r.sourceTransactionId);
+    buka(dariTransaksi ? 'Rutin dari Transaksi' : r.id ? 'Ubah Rutin' : 'Tambah Rutin');
+    var catatan = dariTransaksi ? '<p>' +
+      esc(t('Transaksi tanggal {tanggal} dicatat sebagai pembayaran pertama; setelah itu koreksi lewat batalkan lalu catat kembali dari Rutin.'))
+        .replace('{tanggal}', function () { return tanggalRutinHTML(r.tanggalTransaksi); }) +
+      '</p><p id="rutinTelat" class="err" role="status" hidden></p>' : '';
+    kolom.innerHTML = catatan + kolomJadwalRutin(r, kontrolRutin) + kolomPolaRutin(r, kontrolRutin) + (r.id
       ? '<button type="button" class="btn-kecil" id="rutinNonaktif">Nonaktifkan</button>' : '');
     save.hidden = false;
     kolom.querySelector('[name="name"]').focus();
@@ -1122,11 +1180,33 @@ function pasangFormRutin() {
       el.target_day.closest('label').hidden = !target;
       el.transfer_target_tag.disabled = !el.transfer_target_fund_id.value;
       el.transfer_target_tag.closest('label').hidden = el.transfer_target_tag.disabled;
+      if (dariTransaksi) {
+        var telat = document.getElementById('rutinTelat');
+        // Sama seperti penentuan bagian Pengingat di Worker: tanggal hari ini di WIB.
+        var hariIni = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+        telat.hidden = !tetap || !el.next_due_date.value || el.next_due_date.value >= hariIni;
+        telat.textContent = telat.hidden ? '' : t('Jatuh tempo sudah lewat. Rutin akan muncul di Perlu Diproses.');
+      }
     }
     kolom.onchange = function (ev) {
       if (ev.target === el.tag && el.tag.value) {
         var arah = arahTetapTag(el.tag.value);
         if (arah) el.arah.value = arah;
+      }
+      if (dariTransaksi && [el.frequency, el.interval, el.hari_mingguan, el.target_day].includes(ev.target)) {
+        // Worker menghitung tanggal dari transaksi ketika jadwal berubah dan tanggal belum dipilih lagi.
+        el.next_due_date.value = '';
+      } else if (dariTransaksi && ev.target === el.next_due_date && el.next_due_date.value) {
+        var tanggal = new Date(el.next_due_date.value + 'T00:00:00Z');
+        if (el.frequency.value === 'weekly') {
+          el.hari_mingguan.value = String(tanggal.getUTCDay() || 7);
+        } else if (['monthly','yearly'].includes(el.frequency.value)) {
+          var akhir = new Date(tanggal.getTime());
+          akhir.setUTCMonth(tanggal.getUTCMonth() + 1, 0);
+          var target = Number(el.target_day.value);
+          var hari = tanggal.getUTCDate(), akhirBulan = akhir.getUTCDate();
+          if (hari !== (target === -1 ? akhirBulan : Math.min(target, akhirBulan))) el.target_day.value = String(hari);
+        }
       }
       sesuaikan();
     };
@@ -1147,6 +1227,7 @@ function pasangFormRutin() {
         payload.remind_before_days = Number(data.get('remind_before_days'));
       }
       if (r.id) payload.id = Number(r.id);
+      if (dariTransaksi) payload.source_transaction_id = Number(r.sourceTransactionId);
       if (tetap) {
         payload.frequency = data.get('frequency');
         payload.interval = Number(data.get('interval'));
@@ -1156,7 +1237,7 @@ function pasangFormRutin() {
         } else {
           delete payload.frequency;
         }
-        if (data.has('next_due_date') && (!r.id || data.get('next_due_date') !== r.next_due_date)) {
+        if (data.get('next_due_date') && (!r.id || data.get('next_due_date') !== r.next_due_date)) {
           payload.next_due_date = data.get('next_due_date');
         }
       }
@@ -1181,6 +1262,28 @@ function pasangFormRutin() {
           jalankan('rutinNonaktif', { id: Number(r.id) });
         }
       };
+    }
+  }
+
+  async function dariBaris() {
+    var baris = barisTerpanggil();
+    if (sibuk || dialog.open || !bolehJadikanRutin(baris)) return;
+    var id = baris.id;
+    ke('rutin');
+    buka('Rutin dari Transaksi');
+    var sesi = generasi;
+    muat.textContent = t('Memuat transaksi…');
+    muat.hidden = false;
+    try {
+      var hasil = await panggilServer('rutinDariTransaksi', { id: id });
+      if (sesi !== generasi || !dialog.open) return;
+      if (hasil.data?.sourceTransactionId !== id) throw new Error('Isian rutin tidak bisa dimuat.');
+      ubah(hasil.data);
+    } catch (e) {
+      if (sesi === generasi && dialog.open) {
+        muat.hidden = true;
+        pesanGalat(e.message);
+      }
     }
   }
 
@@ -1212,6 +1315,7 @@ function pasangFormRutin() {
     ev.preventDefault();
     if (kirim && !sibuk) kirim(new FormData(form));
   });
+  document.getElementById('btnRutin').addEventListener('click', dariBaris);
   document.getElementById('rutinTambah').onclick = function () { if (!sibuk) ubah({}); };
   document.getElementById('rutinIsi').addEventListener('click', function (ev) {
     var tombol = ev.target.closest('[data-rutin-bayar],[data-rutin-ubah]');
@@ -1255,7 +1359,9 @@ function tampil(nama, sub) {
   document.getElementById('btnAdd').hidden = (nama !== 'tx');
   document.getElementById('btnRiwayat').hidden = (nama !== 'tx');
   document.getElementById('btnEdit').hidden = (nama !== 'tx');
-  document.getElementById('btnHapus').hidden = (nama !== 'tx');
+/* mulai:cloud-rutin */
+  document.getElementById('btnRutin').hidden = (nama !== 'tx');
+/* akhir:cloud-rutin */  document.getElementById('btnHapus').hidden = (nama !== 'tx');
   if (nama !== 'tx') barisDipilih = 0;
   siapkanTombolBaris();
   document.getElementById('title').textContent =
@@ -1373,7 +1479,9 @@ function barisTabel(x, pr) {
   return '<tr data-tx="' + x.id + '"' + (kelas ? ' class="' + kelas + '"' : '') + '>' +
     '<td class="c-tgl">' + tglRingkas(x.tanggal) + '</td>' +
     '<td><div class="ket" title="' + esc(x.ket) + '">' + esc(x.ket) +
-      (x.pasangan ? ' <span class="bd">⇄</span>' : '') +
+/* mulai:cloud-rutin */
+      (pembayaranRutin(x) ? ' <span class="bd">🔁 ' + esc(t('Pembayaran rutin')) + '</span>' : '') +
+/* akhir:cloud-rutin */      (x.pasangan ? ' <span class="bd">⇄</span>' : '') +
       (x.pajak ? ' <span class="bd pajak">' + t('pajak') + '</span>' : '') +
       (x.hutang ? ' <span class="bd" title="' + esc(t('Sudah dibayar') + ' ' + rp2(x.hutang.dibayar) + ' · ' + t('Sisa') + ' ' + rp2(x.hutang.sisa)) + '">' +
         (x.hutang.status === 'lunas' ? '🟢 ' + t('Lunas') :
@@ -2181,6 +2289,8 @@ function gambarUlang() {
 /* mulai:cloud-rutin */
   document.getElementById('tbRutin').textContent = t('Rutin');
   document.getElementById('pgRutin').setAttribute('aria-label', t('Rutin'));
+  document.getElementById('rutinTambah').textContent = t('Tambah Rutin');
+  document.getElementById('rutinTutup').textContent = t('Batal');
   tampilAlarmRutin();
 /* akhir:cloud-rutin */  document.getElementById('tbDash').textContent = t('Dashboard');
   document.getElementById('tbTx').textContent = t('Transaksi');
@@ -2188,7 +2298,11 @@ function gambarUlang() {
 
   document.getElementById('btnRiwayat').textContent = t('Riwayat');
   document.getElementById('btnEdit').title = t('Ubah transaksi');
-  document.getElementById('btnHapus').title = t('Hapus transaksi');
+/* mulai:cloud-rutin */
+  var tombolRutin = document.getElementById('btnRutin');
+  tombolRutin.title = t('Jadikan rutin');
+  tombolRutin.setAttribute('aria-label', tombolRutin.title);
+/* akhir:cloud-rutin */  document.getElementById('btnHapus').title = t('Hapus transaksi');
   siapkanTombolBaris();
   document.getElementById('cari').placeholder = t('Cari keterangan…');
   gambarSegUrut();
@@ -2846,7 +2960,18 @@ function siapkanTombolBaris() {
   e.disabled = !ada;
   d.disabled = !ada;
   e.classList.toggle('siap', ada);
-  d.classList.toggle('siap', ada);
+  d.classList.toggle('siap', ada);/* mulai:cloud-rutin */
+  var terpilih = barisTerpanggil();
+  var rutin = pembayaranRutin(terpilih);
+  var bisa = bolehJadikanRutin(terpilih);
+  var tombol = document.getElementById('btnRutin');
+  tombol.disabled = !bisa;
+  tombol.classList.toggle('siap', bisa);
+  if (rutin) {
+    e.disabled = true;
+    e.classList.remove('siap');
+  }
+/* akhir:cloud-rutin */
 }
 
 /** Ketuk baris → panggil data lama (dipakai juga oleh tombol ✎ ✕). */
@@ -3253,19 +3378,26 @@ function bukaBulanBaru() {
 }
 
 /** Ambil seluruh data bulan dari server, lalu gambar ulang seperti biasa. */
-function muatDariServer(/* mulai:cloud-rutin */nomorRutin/* akhir:cloud-rutin */) {
+function muatDariServer(/* mulai:cloud-rutin */nomorRutin, rutinBaruId/* akhir:cloud-rutin */) {
   return panggilServer('bulan', { batas: CLOUD.bulanMaks }).then(function (r) {
     var daftar = r.data;
     if (!daftar.length) throw new Error('Belum ada data di server');
     return panggilServer('dashboard', { bulan: daftar });
   }).then(function (r) {
-    BULAN = r.data;
+/* mulai:cloud-rutin */
+    var bulanDipilih = Number.isSafeInteger(rutinBaruId) && B() ? B().kunci : null;
+/* akhir:cloud-rutin */    BULAN = r.data;
     BULAN_ASLI = null;
     idxBulan = 0;
     if (!FUND().some(function (f) { return f.nama === fundSaring; })) fundSaring = FUND_AWAL;
     SIAP = true;
 /* mulai:cloud-rutin */
-    muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
+    if (bulanDipilih) {
+      var indeks = BULAN.findIndex(function (b) { return b.kunci === bulanDipilih; });
+      if (indeks >= 0) idxBulan = indeks;
+    }
+    if (Number.isSafeInteger(rutinBaruId)) muatRutinBaru(rutinBaruId);
+    else muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
 /* akhir:cloud-rutin */    gambarUlang();
     return true;
   });

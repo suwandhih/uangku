@@ -21,7 +21,8 @@ const SUMBER = path.join(__dirname, '..', 'uangku.html');
 const HASIL = path.join(__dirname, '..', 'uangku-cloud.html');
 
 /* Checkout cloud tidak berisi templat mandiri berdata. Perbarui hanya sisipan
-   milik Rutin pada HTML cloud yang sudah disanitasi. */
+   Rutin (termasuk tombol di Transaksi) pada HTML cloud yang sudah disanitasi.
+   Sisipan yang sama dipasang saat membangun dari templat mandiri. */
 if (!fs.existsSync(SUMBER)) {
   const dasar = fs.readFileSync(HASIL, 'utf8');
   if (!dasar.includes('DATA — diambil dari server') || /<script id="data-uangku"/.test(dasar)) {

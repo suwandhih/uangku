@@ -16,6 +16,37 @@ function sisipRutin(html) {
     hasil = hasil.slice(0, posisi) + awal + isi + akhir + hasil.slice(posisi);
   }
 
+  // Kedua jalur bangun memakai sisipan yang sama untuk kepala dan baris Transaksi.
+  sebelum(/(?<=id="btnHapus" hidden title="Hapus transaksi" disabled>✕<\/button>)(?=\r?\n)/g, `
+  <button type="button" id="btnRutin" hidden title="Jadikan rutin" aria-label="Jadikan rutin" disabled>🔁</button>`, true);
+  sebelum(/^#btnEdit,#btnHapus\{/gm, '#btnRutin,');
+  sebelum(/^#btnEdit\.siap,#btnHapus\.siap\{/gm, '#btnRutin.siap,');
+  sebelum(/^#btnEdit:disabled,#btnHapus:disabled\{/gm, '#btnRutin:disabled,');
+  sebelum(/^html\.dark #btnEdit,html\.dark #btnHapus\{/gm, 'html.dark #btnRutin,');
+  sebelum(/^html\.dark #btnEdit\.siap,html\.dark #btnHapus\.siap\{/gm, 'html.dark #btnRutin.siap,');
+  sebelum("  document.getElementById('btnHapus').hidden = (nama !== 'tx');", `
+  document.getElementById('btnRutin').hidden = (nama !== 'tx');
+`);
+  sebelum("  document.getElementById('btnHapus').title = t('Hapus transaksi');", `
+  var tombolRutin = document.getElementById('btnRutin');
+  tombolRutin.title = t('Jadikan rutin');
+  tombolRutin.setAttribute('aria-label', tombolRutin.title);
+`);
+  sebelum(/(?<=  d\.classList\.toggle\('siap', ada\);)(?=\r?\n\})/g, `
+  var terpilih = barisTerpanggil();
+  var rutin = pembayaranRutin(terpilih);
+  var bisa = bolehJadikanRutin(terpilih);
+  var tombol = document.getElementById('btnRutin');
+  tombol.disabled = !bisa;
+  tombol.classList.toggle('siap', bisa);
+  if (rutin) {
+    e.disabled = true;
+    e.classList.remove('siap');
+  }
+`);
+  sebelum("      (x.pasangan ? ' <span class=\"bd\">⇄</span>' : '') +", `
+      (pembayaranRutin(x) ? ' <span class="bd">🔁 ' + esc(t('Pembayaran rutin')) + '</span>' : '') +
+`);
   sebelum('  <button data-tab="set"', `
   <button type="button" data-tab="rutin"><span class="ti rutin-ikon" aria-hidden="true">🔁<span id="rutinBadge" hidden></span></span><span id="tbRutin">Rutin</span></button>
 `, true);
@@ -48,6 +79,28 @@ ${GAYA_FORM_RUTIN}
   'Coba lagi':'Try again','Belum ada rutin aktif.':'No active recurring items.',
   'Tidak ada di halaman ini.':'None on this page.','Halaman':'Page','Sebelumnya':'Previous','Berikutnya':'Next',
   'alarm aktif':'active reminders',
+  'Jadikan rutin':'Make recurring','Pembayaran rutin':'Recurring payment',
+  'Rutin dari Transaksi':'Recurring from Transaction','Tambah Rutin':'Add Recurring',
+  'Jatuh tempo berikutnya':'Next due date','Rutin tersimpan.':'Recurring item saved.',
+  'Tanggal target':'Target day','Bulanan':'Monthly','Tanpa':'None',
+  'Frekuensi':'Frequency','Harian':'Daily','Mingguan':'Weekly','Tahunan':'Yearly',
+  'Memuat transaksi…':'Loading transaction…','Isian rutin tidak bisa dimuat.':'Could not load the recurring form.',
+  'Transaksi tanggal {tanggal} dicatat sebagai pembayaran pertama; setelah itu koreksi lewat batalkan lalu catat kembali dari Rutin.':
+    'The transaction dated {tanggal} counts as the first payment. To correct it later, cancel it and record it again from Recurring.',
+  'Jatuh tempo sudah lewat. Rutin akan muncul di Perlu Diproses.':
+    'This due date has passed. The recurring item will appear under Needs attention.',
+  'Jika tanggal dikosongkan, jatuh tempo berikutnya dihitung dari tanggal transaksi dan jadwal di atas.':
+    'If left blank, the next due date is calculated from the transaction date and the schedule above.',
+  'Rutin tersimpan, tetapi daftar Transaksi belum dimuat ulang. Muat ulang aplikasi untuk memperbaruinya.':
+    'Recurring item saved, but the transaction list could not be refreshed. Reload the app to update it.',
+  'Transaksi tidak ditemukan.':'Transaction not found.',
+  'Transaksi ini sudah menjadi pembayaran rutin.':'This transaction is already a recurring payment.',
+  'Transaksi atau jurnal dalam grupnya sudah dibatalkan.':'The transaction or an entry in its group was canceled.',
+  'Transaksi historis tidak bisa dijadikan rutin.':'Historical transactions cannot be made recurring.',
+  'Grup transaksi berisi terlalu banyak baris jurnal untuk dijadikan rutin.':'This transaction group has too many entries to make recurring.',
+  'Dua jurnal bukan pasangan dengan arah berlawanan dan fund berbeda.':'The entries do not form an opposite-direction pair with different funds.',
+  'Jatuh tempo berikutnya harus setelah tanggal transaksi.':'The next due date must be after the transaction date.',
+  'Transaksi ini sudah berubah atau sudah menjadi rutin. Muat ulang.':'This transaction has changed or is already recurring. Reload the app.',
 `);
   sebelum("'pgRiwayat'].forEach(function (id) {", "'pgRutin',");
   sebelum("riwayat: 'pgRiwayat' };", "rutin: 'pgRutin', ");
@@ -57,15 +110,25 @@ ${GAYA_FORM_RUTIN}
   sebelum("  document.getElementById('tbDash').textContent = t('Dashboard');", `
   document.getElementById('tbRutin').textContent = t('Rutin');
   document.getElementById('pgRutin').setAttribute('aria-label', t('Rutin'));
+  document.getElementById('rutinTambah').textContent = t('Tambah Rutin');
+  document.getElementById('rutinTutup').textContent = t('Batal');
   tampilAlarmRutin();
 `);
   sebelum("  else if (layar === 'riwayat') gbrRiwayat();", `
   else if (layar === 'rutin') gbrRutin();
 `);
   // Sisipkan parameter juga saat membangun ulang dari halaman publik yang lebih lama.
-  sebelum(/(?<=function muatDariServer\()(?=\) \{)/g, 'nomorRutin');
+  sebelum(/(?<=function muatDariServer\()(?=\) \{)/g, 'nomorRutin, rutinBaruId');
+  sebelum('    BULAN = r.data;', `
+    var bulanDipilih = Number.isSafeInteger(rutinBaruId) && B() ? B().kunci : null;
+`);
   sebelum(/    gambarUlang\(\);(?=\r?\n    return true;)/g, `
-    muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
+    if (bulanDipilih) {
+      var indeks = BULAN.findIndex(function (b) { return b.kunci === bulanDipilih; });
+      if (indeks >= 0) idxBulan = indeks;
+    }
+    if (Number.isSafeInteger(rutinBaruId)) muatRutinBaru(rutinBaruId);
+    else muatRutin(Number.isSafeInteger(nomorRutin) ? nomorRutin : 1);
 `);
   sebelum("var layar = 'dash';", BLOK_RUTIN + SKRIP_FORM_RUTIN);
   return hasil;
@@ -79,6 +142,15 @@ var BAGIAN_RUTIN = [
   { status: 'pengingat', judul: 'Pengingat', ikon: '⏰' },
   { status: 'akan', judul: 'Akan Datang', ikon: '🟢' }
 ];
+
+function pembayaranRutin(x) {
+  return Boolean(x && typeof x.catatan === 'string' && x.catatan.startsWith('grup:rutin:'));
+}
+
+function bolehJadikanRutin(x) {
+  return Boolean(layar === 'tx' && x && !pembayaranRutin(x) &&
+    document.querySelector('#txDaftar tr[data-tx="' + x.id + '"]'));
+}
 
 function tampilAlarmRutin() {
   var lencana = document.getElementById('rutinBadge');
@@ -116,6 +188,18 @@ function muatRutin(nomor) {
     daftarRutin.gagal = true;
     if (nomor === 1) { daftarRutin.alarm = 0; tampilAlarmRutin(); }
     if (layar === 'rutin') gbrRutin();
+  });
+}
+
+function muatRutinBaru(id) {
+  var versi = daftarRutin.versi + 1;
+  return muatRutin(1).then(function () {
+    var hasil = daftarRutin.hasil;
+    if (versi !== daftarRutin.versi || layar !== 'rutin' || !hasil ||
+        hasil.item.some(function (item) { return Number(item.id) === id; })) return;
+    // Daftar Worker diurutkan berdasarkan ID naik; rutin baru ada di halaman terakhir.
+    var terakhir = Math.ceil(hasil.halaman.total / hasil.halaman.batas);
+    if (terakhir > 1) return muatRutin(terakhir);
   });
 }
 
